@@ -160,7 +160,8 @@ const commands = {
         'session-start': () => `agent session ${event.session} started`,
         'session-end': () => `agent session ${event.session} ended (${event.reason})`,
         'peer-checkpoint': () => `${name(event.peer)}'s agent checkpoint in session ${event.session}: ${event.unread.length} unread, ${event.unhandled.length} unhandled of yours`,
-        'frame-rejected': () => `rejected a message from ${name(event.peer)} (${event.reason})`
+        'frame-rejected': () => `rejected a message from ${name(event.peer)} (${event.reason})`,
+        'internal-error': () => `internal error on the link to ${name(event.peer)} (${event.place}: ${event.code})`
       };
       if (lines[event.kind]) print(`${new Date(event.at).toTimeString().slice(0, 8)}  ${lines[event.kind]()}`);
     });

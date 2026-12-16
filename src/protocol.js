@@ -9,4 +9,9 @@ export const REASON = /^[a-z][a-z0-9-]{0,31}$/;
 export const STUN_URL = /^stun:[A-Za-z0-9.-]{1,253}(?::[0-9]{1,5})?$/;
 export const MAX_TEXT = 8000;
 export const MAX_REFS = 16;
+// A frame is one data channel message: JSON of at most this many characters.
+export const MAX_FRAME = 64 * 1024;
+// The most items under one key of a sync frame, and the most change IDs in one checkpoint list.
+export const SYNC_CHUNK = 200;
+export const MAX_IDS = 2000;
 export const SINCE = Object.freeze(['all', 'last_link', 'last_session']);

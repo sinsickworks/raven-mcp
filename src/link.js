@@ -4,8 +4,9 @@
 
 import { EventEmitter } from 'node:events';
 import { PeerConnection, cleanup, initLogger } from 'node-datachannel';
+import { MAX_FRAME } from './protocol.js';
 
-export const MAX_FRAME = 64 * 1024;
+export { MAX_FRAME };
 let rtcReady = false;
 
 export function startRtc() {
@@ -60,12 +61,16 @@ export class Link extends EventEmitter {
     this.#remote(remote, 'answer');
   }
 
+  /** True once the frame is on its way, false if the link cannot take it. */
   send(frame) {
     if (this.state !== 'open') return false;
     const text = JSON.stringify(frame);
-    if (text.length > MAX_FRAME) throw new Error('frame too large');
+    // The node's frame builders keep every frame within MAX_FRAME, so this is a bug, not a state of the link.
+    if (text.length > MAX_FRAME) throw Object.assign(new Error('frame too large'), { code: 'frame-too-large' });
     try {
-      return this.channel.sendMessage(text);
+      // libdatachannel answers false when it queues a message behind earlier
+      // ones; a queued message still goes out, in order, while the channel is open.
+      return this.channel.sendMessage(text) || this.channel.isOpen();
     } catch {
       return false;
     }

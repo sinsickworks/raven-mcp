@@ -18,16 +18,16 @@ import {
 } from './codes.js';
 import { b64u, open as openSealed, publicOf, randomId, safetyNumber, seal, signBytes, unb64u, verifyBytes } from './identity.js';
 import { ControlError, serveControl } from './ipc.js';
+import { changeFrame, checkpointFrame, syncFrames } from './frames.js';
 import { judge, whyNotApplied } from './judge.js';
 import { Link, stopRtc } from './link.js';
 import { RelayClient, relayUrl } from './relay.js';
-import { CHANGE_ID, KIND, MAX_REFS, MAX_TEXT, REASON } from './protocol.js';
+import { CHANGE_ID, KIND, MAX_IDS, MAX_REFS, MAX_TEXT, REASON, SYNC_CHUNK } from './protocol.js';
 import { Store } from './store.js';
 
 const RELAY_OFFER_TTL_MS = 30_000;
 const STAGES = new Set(['arrived', 'read', 'returned', 'applied', 'skipped']);
 const PRESENCE = new Set(['start', 'end', 'inbox']);
-const SYNC_CHUNK = 200;
 
 class FrameError extends Error {
   constructor(code) {
@@ -42,10 +42,14 @@ const refOf = value => {
   return value;
 };
 const isGen = value => Number.isInteger(value) && value >= 1 && value < 1e9;
-const ids = (list, max = 2000) => {
+const ids = (list, max = MAX_IDS) => {
   if (!Array.isArray(list) || list.length > max || !list.every(id => typeof id === 'string' && CHANGE_ID.test(id))) throw new FrameError('bad-ids');
   return [...new Set(list)];
 };
+
+/** A short name for an unexpected error, safe for evidence: never its message, which may hold a body or a path. */
+const SAFE_CODE = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;
+const errorCode = error => [error?.code, error?.name].find(value => typeof value === 'string' && SAFE_CODE.test(value)) ?? 'error';
 
 export function parseFaults(value) {
   return new Set(String(value ?? '').split(',').map(item => item.trim()).filter(Boolean));
@@ -370,10 +374,28 @@ export class RavenNode extends EventEmitter {
     const set = this.attempts.get(peer.id) ?? new Set();
     set.add(link);
     this.attempts.set(peer.id, set);
-    link.on('open', () => this.#onOpen(peer, link));
-    link.on('frame', frame => this.#onFrame(peer, link, frame));
-    link.on('bad-frame', reason => this.#rejectFrame(peer, link, reason));
-    link.on('close', (reason, wasOpen) => this.#onClose(peer, link, reason, wasOpen));
+    // These run inside WebRTC callbacks, where a throw would be lost: it becomes evidence instead.
+    const guard = (place, handler) => (...args) => {
+      try {
+        handler(...args);
+      } catch (error) {
+        this.#internalError(peer, link, place, error);
+      }
+    };
+    link.on('open', guard('link-open', () => this.#onOpen(peer, link)));
+    link.on('frame', guard('frame', frame => this.#onFrame(peer, link, frame)));
+    link.on('bad-frame', guard('bad-frame', reason => this.#rejectFrame(peer, link, reason)));
+    link.on('close', guard('link-close', (reason, wasOpen) => this.#onClose(peer, link, reason, wasOpen)));
+  }
+
+  /** Where it happened and a short code, never the message; a few per link, then only counted. */
+  #internalError(peer, link, place, error) {
+    link.errors = (link.errors ?? 0) + 1;
+    try {
+      if (link.errors <= 20) this.#record('internal-error', { peer: peer.id, link: link.gen, place, code: errorCode(error) });
+    } catch {
+      // Recording failed too (a full disk, say): there is nothing safe left to do here.
+    }
   }
 
   #onOpen(peer, link) {
@@ -385,10 +407,20 @@ export class RavenNode extends EventEmitter {
     this.#record('link-open', { peer: peer.id, link: link.gen });
     if (previous && previous !== link) previous.close('superseded');
     for (const other of [...(this.attempts.get(peer.id) ?? [])]) other.close('superseded');
-    const latest = Math.max(0, ...this.sessions.keys());
-    link.send({ t: 'hello', session: latest || this.state.sessionGen || null, active: this.sessions.size > 0, at: this.now() });
-    this.#sendSync(peer, link);
-    this.#resend(peer, link);
+    // Each step runs even if the one before failed: above all, queued changes must always go out again.
+    const step = (place, run) => {
+      try {
+        run();
+      } catch (error) {
+        this.#internalError(peer, link, place, error);
+      }
+    };
+    step('hello', () => {
+      const latest = Math.max(0, ...this.sessions.keys());
+      link.send({ t: 'hello', session: latest || this.state.sessionGen || null, active: this.sessions.size > 0, at: this.now() });
+    });
+    step('sync', () => this.#sendSync(peer, link));
+    step('resend', () => this.#resend(peer, link));
   }
 
   #onClose(peer, link, reason, wasOpen) {
@@ -619,6 +651,7 @@ export class RavenNode extends EventEmitter {
   /** Everything the peer should know about its changes and our agent sessions, again, on every new link. */
   #sendSync(peer, link) {
     if (this.faults.has('drop-receipts')) return;
+    if (this.faults.has('fail-sync')) throw new Error('simulated failure');
     const receipts = [];
     for (const [id, entry] of this.incoming) {
       if (this.changes.get(id)?.peer !== peer.id) continue;
@@ -636,14 +669,7 @@ export class RavenNode extends EventEmitter {
         checkpoints.push({ session: event.session, unread: event.unread.filter(from), unhandled: event.unhandled.filter(from), at: event.at, ref: event.n });
       }
     }
-    const chunks = [];
-    const add = (key, list) => {
-      for (let i = 0; i < list.length; i += SYNC_CHUNK) chunks.push({ t: 'sync', [key]: list.slice(i, i + SYNC_CHUNK) });
-    };
-    add('sessions', sessions.slice(-400));
-    add('receipts', receipts.slice(-2000));
-    add('checkpoints', checkpoints.slice(-50));
-    for (const chunk of chunks) link.send(chunk);
+    for (const frame of syncFrames({ sessions, receipts, checkpoints })) link.send(frame);
   }
 
   #resend(peer, link) {
@@ -651,13 +677,9 @@ export class RavenNode extends EventEmitter {
       .filter(change => change.dir === 'out' && change.peer === peer.id && !this.receipts.has(change.id))
       .sort((a, b) => a.seq - b.seq);
     for (const change of outgoing) {
-      if (!link.send(this.#changeFrame(change))) break;
+      if (!link.send(changeFrame(change))) break;
       this.#record('sent', { change: change.id, peer: peer.id, link: link.gen });
     }
-  }
-
-  #changeFrame(change) {
-    return { t: 'change', id: change.id, seq: change.seq, kind: change.kind, text: change.text, refs: change.refs, at: change.at };
   }
 
   // ---------------------------------------------------------------- sessions
@@ -701,7 +723,7 @@ export class RavenNode extends EventEmitter {
     this.store.appendChange(change);
     this.#record('queued', { change: id, peer: peer.id, session });
     const link = this.links.get(peer.id);
-    if (link?.state === 'open' && link.send(this.#changeFrame(change))) {
+    if (link?.state === 'open' && link.send(changeFrame(change))) {
       this.#record('sent', { change: id, peer: peer.id, link: link.gen });
       return { id, to: peer.label, state: 'sent', link: link.gen };
     }
@@ -763,7 +785,7 @@ export class RavenNode extends EventEmitter {
     const event = this.#record('checkpoint', { session, unread, unhandled });
     for (const peer of this.peers.values()) {
       const from = id => this.changes.get(id)?.peer === peer.id;
-      this.#sendTo(peer, { t: 'checkpoint', session, unread: unread.filter(from), unhandled: unhandled.filter(from), at: event.at, ref: event.n });
+      this.#sendTo(peer, checkpointFrame({ session, unread: unread.filter(from), unhandled: unhandled.filter(from), at: event.at, ref: event.n }));
     }
     const ok = !unread.length && !unhandled.length;
     return {

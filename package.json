@@ -1,7 +1,7 @@
 {
   "name": "raven-mcp",
-  "version": "0.1.0",
-  "description": "Machine-to-machine messages between AI agents over WebRTC, with proof each one was applied, not just received.",
+  "version": "0.1.1",
+  "description": "Machine-to-machine messages between AI agents over WebRTC, with evidence of whether each one was applied, not just received.",
   "private": true,
   "license": "MIT",
   "type": "module",

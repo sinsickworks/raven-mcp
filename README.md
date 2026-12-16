@@ -2,7 +2,7 @@
 
 **Machine-to-machine messages between AI agents over WebRTC, with evidence that each change was applied, not just received.**
 
-[한국어 빠른 시작](QUICKSTART.ko.md) · [Technical notes (Korean)](TECHNICAL.ko.md) · [MIT](LICENSE)
+[한국어 빠른 시작](QUICKSTART.ko.md) · [Technical notes (Korean)](TECHNICAL.ko.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
 
 ```text
 seoul → busan   seoul#2   link 1   connected
@@ -14,7 +14,7 @@ seoul → busan   seoul#2   link 1   connected
 
 An agent on one machine sends a change to an agent on another machine. The other agent's session restarts, it reports its work as done, and nothing changed. Raven tells you which stage the change reached and why it stopped there: sent, arrived on the other node, read by its agent, applied or skipped.
 
-Status: version 0.1.0, experimental and not published. It has been tested with two node processes on one Windows machine. It has not yet been tested between two machines on different networks.
+Status: version 0.1.1, experimental, not published on npm. It has been tested with two node processes on one machine, on Windows 11 and on Linux (Ubuntu 24.04 under WSL2). It has not been tested between two machines on different networks, with a real LLM agent client, or on macOS.
 
 ## How it works
 
@@ -27,6 +27,17 @@ Status: version 0.1.0, experimental and not published. It has been tested with t
   - Fail: the receiving agent's own checkpoint shows the change unread or unhandled, or the change was applied twice.
   - Pending: anything else. Waiting is never a failure, and a missing receipt is never called a transport loss.
 - **Reconnecting.** With a relay, nodes reconnect on their own: they exchange sealed, signed connection offers through a small mailbox server (`raven relay`) that cannot read them. Without one, people swap two codes again.
+
+## Install
+
+This project is not on npm. The npm package named `raven-mcp` is a different, unrelated project, so `npx raven-mcp` or `npm install raven-mcp` does not give you this. Install it from GitHub:
+
+```sh
+npm install github:sinsickworks/raven-mcp
+npx raven --version
+```
+
+For the demo and for development, clone the repository and run `npm install` in it.
 
 ## Demo
 
@@ -53,9 +64,12 @@ raven invite                    # send the code to the other person over a chann
 raven accept                    # the other person pastes it and sends back a reply code; you accept that
 raven peers                     # link state and the safety number: compare it with the other person
 raven why busan                 # exit code 0 pass, 1 fail, 2 pending, 3 error
+raven forget busan              # unpair; busan's records stay and come back if you pair with it again
 ```
 
-Until the package is published, run `node bin/raven.js` from this folder instead of `raven`. To give an agent access, add this MCP server to its client:
+`raven forget` acts on this node only. The other node keeps the peer and keeps trying to reconnect until its person forgets it too. Change IDs carry the sender's label, so once a forgotten peer has sent changes, a different node with the same label cannot pair with this one. Give the new node another label.
+
+In a clone, run `node bin/raven.js` from that folder instead of `raven`; after installing from GitHub into a project, run `npx raven`. To give an agent access, add this MCP server to its client:
 
 ```json
 { "mcpServers": { "raven": { "command": "node", "args": ["/path/to/raven-mcp/bin/raven.js", "mcp"] } } }
@@ -80,7 +94,8 @@ More examples:
 
 ## Security and privacy
 
-- MCP exposes no pairing, relay, STUN or network tools. No tool takes a URL, a path, a host, a command or a code, and all inputs are strict and bounded. Agent connections cannot pair, reconnect or stop the node.
+- MCP exposes no pairing, relay, STUN or network tools. No tool takes a URL, a path, a host, a command or a code, and all inputs are strict and bounded. Agent connections cannot pair, reconnect, forget a peer or stop the node.
+- The CLI and the MCP adapter reach the node over a local control connection: a named pipe on Windows, a Unix socket elsewhere. Its name can be predicted, so whatever answers there is not trusted. The node and the client each prove that they know the token in the node's home, over fresh nonces from both sides. The token itself is never sent. A client gives up if the handshake has not finished within 5 seconds, and nothing a client sends can end the node.
 - Text from a peer is handed to the agent marked as untrusted data, not as instructions.
 - Change bodies are stored only in each node's `changes.jsonl`. These never contain message text, network addresses, SDP, ICE candidates, keys or pairing codes:
   - the evidence log and state files
@@ -97,6 +112,11 @@ More examples:
 - **No TURN:** nodes that cannot reach each other directly, even with STUN, cannot connect.
 - **Pairs only:** each change goes to one peer, and the evidence log grows without compaction.
 - **Agents must use the tools as described.** Raven judges what the agent records with `apply`, `skip` and `checkpoint`. It does not check the agent's actual work.
+- **A sync replays recent history only.** When a link opens, a node sends its latest 400 agent session events, 2,000 receipts and 50 checkpoints. A checkpoint lists at most 2,000 changes, and only as many as fit in one 64 KB frame, oldest first. Changes left out stay pending.
+- **The relay is open.** It bounds mailboxes and stored bytes but has no rate limiting, and anyone who can reach it may post.
+- **The control name can be taken.** Another local process can still take the node's control name. That stops the node from starting, or its clients from connecting, but nothing leaks.
+- **`forget` is one-sided.** The other node keeps the peer. On this node the forgotten peer's label stays taken once it has sent changes.
+- **One version per machine.** The CLI, the MCP adapter and the running node must be the same version (see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Development
 

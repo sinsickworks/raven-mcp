@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { after, test } from 'node:test';
 import { connectControl, controlPath, serveControl } from '../../src/ipc.js';
@@ -8,6 +8,8 @@ import { Store } from '../../src/store.js';
 const ROOT = path.resolve(import.meta.dirname, '..', '..', 'test-results');
 const dirs = [];
 const temp = () => {
+  // test-results/ is not in git, so a fresh clone does not have it yet.
+  mkdirSync(ROOT, { recursive: true });
   const dir = mkdtempSync(path.join(ROOT, 'unit-'));
   dirs.push(dir);
   return dir;

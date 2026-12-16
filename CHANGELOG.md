@@ -14,8 +14,14 @@
 
 ### Security
 
-- The 0.1.0 CLI and MCP adapter sent the node's control token as their first line to whatever was listening on the node's control name. That name can be predicted from the node's home folder. Another local user who took the name before the node started received the token, and could then connect to the real node, for example as an agent, and read its inbox. In 0.1.1 the token never crosses the connection. The node and the client each prove that they know it, with HMAC-SHA256 over fresh nonces from both sides. The client checks the node's proof before it sends its own.
-- In 0.1.0 any local process that could open the control connection could end the node with one line and no token, for example the JSON value `null`. In 0.1.1 nothing a client sends, before or after the handshake, ends the node; such a line ends only that connection.
+- The 0.1.0 CLI and MCP adapter took whatever listened on the node's control name for the node. They sent it the control token as their first line, then their calls, and took its answers as the node's. The name can be predicted from the node's home folder, and any local user can create it while it is free: `/tmp` is writable by everyone, and on Windows any user can create a pipe name that does not exist yet.
+  - A process of another local user that took the name before the node started could pose as the node to that person's own CLI and to the agent's MCP adapter.
+  - Those clients sent it the token and then their calls, including the text of every change the agent sent.
+  - They took its answers as the node's: a made-up inbox for the agent, made-up status and verdicts for the person.
+  - The real node could not start while the name was taken ("already running").
+  - With default permissions another user cannot connect to the real node on Linux or Windows, so the token did not let that process into the real node. macOS was not checked.
+- In 0.1.1 the client first checks that the other side knows the token, without sending it. A process without the token can no longer pose as the node or learn anything from its clients. The node and the client each prove that they know the token, with HMAC-SHA256 over fresh nonces from both sides, and the client checks the node's proof before it sends its own. What is left is denial of service: the name can still be taken, the node then does not start, and its clients refuse to talk to whatever holds the name.
+- 0.1.0 could be ended by one line from a local process without the token, for example the JSON value `null`. The new handshake alone did not close that: a proof that was not a string, such as an object that cannot be turned into text, still ended the node. 0.1.1 as a whole does. A proof counts only when it is a string, on both sides. Nothing a client sends, before or after the handshake, ends the node: such a line, or an error while the node reads it, ends only that connection.
 
 ### Added
 

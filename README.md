@@ -95,7 +95,7 @@ More examples:
 ## Security and privacy
 
 - MCP exposes no pairing, relay, STUN or network tools. No tool takes a URL, a path, a host, a command or a code, and all inputs are strict and bounded. Agent connections cannot pair, reconnect, forget a peer or stop the node.
-- The CLI and the MCP adapter reach the node over a local control connection: a named pipe on Windows, a Unix socket elsewhere. Its name can be predicted, so whatever answers there is not trusted. The node and the client each prove that they know the token in the node's home, over fresh nonces from both sides. The token itself is never sent. A client gives up if the handshake has not finished within 5 seconds, and nothing a client sends can end the node.
+- The CLI and the MCP adapter reach the node over a local control connection: a named pipe on Windows, a Unix socket elsewhere. Its name can be predicted, so whatever answers there is not trusted. The node and the client each prove that they know the token in the node's home, over fresh nonces from both sides. The token itself is never sent, and the client checks the node's proof before it sends its own, so a process without the token cannot pose as the node or learn anything from its clients. A client gives up if the handshake has not finished within 5 seconds, and nothing a client sends can end the node.
 - Text from a peer is handed to the agent marked as untrusted data, not as instructions.
 - Change bodies are stored only in each node's `changes.jsonl`. These never contain message text, network addresses, SDP, ICE candidates, keys or pairing codes:
   - the evidence log and state files
@@ -114,7 +114,7 @@ More examples:
 - **Agents must use the tools as described.** Raven judges what the agent records with `apply`, `skip` and `checkpoint`. It does not check the agent's actual work.
 - **A sync replays recent history only.** When a link opens, a node sends its latest 400 agent session events, 2,000 receipts and 50 checkpoints. A checkpoint lists at most 2,000 changes, and only as many as fit in one 64 KB frame, oldest first. Changes left out stay pending.
 - **The relay is open.** It bounds mailboxes and stored bytes but has no rate limiting, and anyone who can reach it may post.
-- **The control name can be taken.** Another local process can still take the node's control name. That stops the node from starting, or its clients from connecting, but nothing leaks.
+- **The control name can be taken.** Any local user can create the node's control name while it is free. A process that holds it keeps the node from starting, and the clients refuse to talk to it. Without the token it cannot pose as the node or learn anything from the clients; with 0.1.0 clients it could (see [CHANGELOG.md](CHANGELOG.md)).
 - **`forget` is one-sided.** The other node keeps the peer. On this node the forgotten peer's label stays taken once it has sent changes.
 - **One version per machine.** The CLI, the MCP adapter and the running node must be the same version (see [CHANGELOG.md](CHANGELOG.md)).
 

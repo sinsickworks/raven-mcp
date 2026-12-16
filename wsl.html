@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One send from Windows, two reads in WSL | Raven MCP</title>
+<meta name="description" content="Read a task in WSL2, end the MCP session and open the same task again. Verify the reply on Windows.">
+<link rel="canonical" href="https://sinsickworks.github.io/raven-mcp/wsl.html">
+<link rel="alternate" hreflang="ko" href="https://sinsickworks.github.io/raven-mcp/wsl.ko.html">
+<link rel="alternate" hreflang="en" href="https://sinsickworks.github.io/raven-mcp/wsl.html">
+<meta property="og:title" content="One send from Windows, two reads in WSL">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://sinsickworks.github.io/raven-mcp/wsl.html">
+<meta property="og:description" content="Read a task in WSL2, end the MCP session and open the same task again. Verify the reply on Windows.">
+<meta property="og:image" content="https://sinsickworks.github.io/raven-mcp/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="./raven.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./note.css">
+<link rel="stylesheet" href="./codex.css">
+<link rel="stylesheet" href="./wsl.css">
+</head>
+<body><div class="page">
+<header><a href="./?lang=en" class="brand"><img src="./raven.svg" width="49" height="38" alt="">Raven<span>MCP</span></a>
+<nav><a id="lang" lang="ko" href="./wsl.ko.html">한국어</a><a class="gh" href="https://github.com/sinsickworks/raven-mcp">GitHub ↗</a></nav></header>
+<main><article><div class="eyebrow"><b></b> FIELD NOTE &nbsp; / &nbsp; 03</div><h1>One send from Windows, two reads in WSL</h1><div class="by">WSL2 &nbsp; / &nbsp; UBUNTU 24.04 &nbsp; / &nbsp; <a href="./cross-demo.mjs">Read the test driver ↗</a></div><p>Windows sent a small addition problem. A session on Ubuntu read it and exited before answering. A fresh session opened its inbox and found the same problem. Windows never sent it again.</p>
+<section class="fixture" id="replay" aria-labelledby="tryhead"><div class="casecap"><b id="tryhead">Windows to Ubuntu</b><span>SEOUL#1</span></div><div class="pick" role="group" aria-label="Replay step"><button type="button" aria-pressed="false" data-state="Unread" data-caption="The Ubuntu node has the task. No session has read it yet." data-row="1 1 0 0 PENDING arrived-awaiting-read">Arrival</button><button type="button" aria-pressed="false" data-state="Reading" data-caption="Session 1 reads the task. Windows is waiting for the outcome." data-row="1 1 1 0 PENDING read-awaiting-outcome">First read</button><button type="button" aria-pressed="true" data-state="Unread" data-caption="Session 1 exits. The task is unread again, with its first read still on record." data-row="1 1 1 0 PENDING arrived-awaiting-read">Session ends</button><button type="button" aria-pressed="false" data-state="Reading" data-caption="Session 2 opens the inbox and finds the same ID. Windows has sent it once." data-row="1 1 2 0 PENDING read-awaiting-outcome">Next read</button><button type="button" aria-pressed="false" data-state="Reported" data-caption="Session 2 reports completion. Windows checks that the reply contains the right sum." data-row="1 1 2 1 PASS applied">Reply</button></div><section aria-live="polite" aria-atomic="true"><div class="packet"><strong id="mode">Unread</strong><span id="why">arrived-awaiting-read</span></div><div class="answers"><div><small>Sent</small><strong>1</strong></div><div><small>Arrived</small><strong>1</strong></div><div><small>Read</small><strong>1</strong></div><div><small>Applied</small><strong>0</strong></div></div><p id="interpret">Session 1 exits. The task is unread again, with its first read still on record.</p></section><p class="saved">Recorded MCP calls on one PC. Switching steps runs no processes.</p></section><details class="fixturelog"><summary>Show the console output</summary><pre><code>Windows v24.22.2 -&gt; WSL Linux v24.11.1 / one PC
+seoul#1  sent arrived read applied  / verdict
+1 1 0 0 PENDING arrived-awaiting-read
+1 1 1 0 PENDING read-awaiting-outcome
+1 1 1 0 PENDING arrived-awaiting-read
+Session 1 ended. Same ID returned to unread.
+1 1 2 0 PENDING read-awaiting-outcome
+1 1 2 1 PASS applied
+busan#1 references seoul#1. Sum independently verified on Windows.
+One task send. Two reads. One reported application. No model turn.</code></pre></details>
+<h2>How can a message with one read be unread?</h2>
+<p>Switch between <strong>First read</strong> and <strong>Session ends</strong>. The read count stays at one. At first the sender is waiting for an outcome. After the session closes, the same request is back in the unread queue. Raven tracks both the history of reads and the current state of a request.</p>
+<p>The first session closed without calling <code>apply</code>, <code>skip</code> or <code>checkpoint</code>. The receiving node issued a <code>returned</code> receipt. When the next session called <code>inbox</code>, it got the same ID and the same text.</p>
+<p>Session two sent its answer as <code>busan#1</code>, referencing the original <code>seoul#1</code>. We checked the reference and the arithmetic on Windows. The task had zero resends and one reported application.</p>
+<p><strong>Before doing real work twice</strong>, check what already changed. A session might edit a file and exit before reporting it. The next session can use the task ID to look up previous work and decide what remains.</p>
+<h2>Reproduce it on Windows and WSL2</h2>
+<p>Use Node.js 22 or later on Windows and independently inside WSL2. Run these commands in separate folders on each side. The demo uses a native module. Install the dependencies separately for each OS.</p>
+<pre><code class="language-sh">git clone https://github.com/sinsickworks/raven-mcp.git
+cd raven-mcp
+git switch --detach a0b5f08cccddce2c076855aa43c87d459a989f97
+npm ci
+</code></pre>
+<p class="downloads"><a download href="./cross-demo.mjs">Download the test driver</a> · <a href="./cross-run.txt">Read the console output</a></p><p class="digest">SHA-256 &nbsp; a1db1b3b2bdf6a311be23a5a59b807ce167dc1ac03e0efdb76f6d264b94c6e1b</p>
+<p>Review the driver and place the same <code>cross-demo.mjs</code> next to <code>package.json</code> in each checkout. In Ubuntu, use <code>pwd</code> and <code>command -v node</code> to find the Linux paths. Replace the distribution name and both example paths below. Run this command <strong>only in Windows PowerShell</strong>.</p>
+<pre><code class="language-powershell">node cross-demo.mjs --distro Ubuntu --dir /home/you/raven-mcp --node /usr/bin/node
+</code></pre>
+<p>The Windows script starts the Ubuntu process through <code>wsl.exe</code>. A local pipe carries the pairing codes for two temporary nodes and signals each step. The task, the answer and the receipts travel over a WebRTC data channel. We configured no public STUN server or external relay.</p>
+<h2>What we tested</h2>
+<p>One PC ran Windows and Ubuntu 24.04.3 LTS under WSL 2.4.13.0 in NAT mode. We used Node.js 24.22.2 on Windows and 24.11.1 in Ubuntu. Across three runs of the same driver, Windows chose random numbers each time and verified all three answers.</p>
+<p>The clients made scripted MCP calls. We did not test a language model, separate physical machines or external networks. An <code>apply</code> receipt records a reported outcome. Windows checked the answer independently.</p>
+<p><a href="https://github.com/sinsickworks/raven-mcp/tree/a0b5f08cccddce2c076855aa43c87d459a989f97">Raven MCP source</a> · <a href="./codex.html#fixture">Codex app-server experiment</a></p>
+</article></main>
+<footer><a href="./?lang=en">← Back to the replay</a><a href="https://github.com/sinsickworks/raven-mcp">GitHub ↗</a></footer></div><script src="./wsl.js" type="module"></script></body></html>

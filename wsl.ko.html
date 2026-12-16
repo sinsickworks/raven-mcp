@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한 번 보낸 요청을 WSL에서 두 번 읽은 이유 | Raven MCP</title>
+<meta name="description" content="WSL2에서 요청을 읽은 뒤 세션을 닫아 보세요. 다음 세션이 회수한 요청의 답을 Windows에서 검증했습니다.">
+<link rel="canonical" href="https://sinsickworks.github.io/raven-mcp/wsl.ko.html">
+<link rel="alternate" hreflang="ko" href="https://sinsickworks.github.io/raven-mcp/wsl.ko.html">
+<link rel="alternate" hreflang="en" href="https://sinsickworks.github.io/raven-mcp/wsl.html">
+<meta property="og:title" content="한 번 보낸 요청을 WSL에서 두 번 읽은 이유">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://sinsickworks.github.io/raven-mcp/wsl.ko.html">
+<meta property="og:description" content="WSL2에서 요청을 읽은 뒤 세션을 닫아 보세요. 다음 세션이 회수한 요청의 답을 Windows에서 검증했습니다.">
+<meta property="og:image" content="https://sinsickworks.github.io/raven-mcp/card-ko.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="./raven.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./note.css">
+<link rel="stylesheet" href="./codex.css">
+<link rel="stylesheet" href="./wsl.css">
+</head>
+<body><div class="page">
+<header><a href="./?lang=ko" class="brand"><img src="./raven.svg" width="49" height="38" alt="">Raven<span>MCP</span></a>
+<nav><a id="lang" lang="en" href="./wsl.html">English</a><a class="gh" href="https://github.com/sinsickworks/raven-mcp">GitHub ↗</a></nav></header>
+<main><article><div class="eyebrow"><b></b> 실험 기록 &nbsp; / &nbsp; 03</div><h1>한 번 보낸 요청을 WSL에서 두 번 읽은 이유</h1><div class="by">WSL2 &nbsp; / &nbsp; UBUNTU 24.04 &nbsp; / &nbsp; <a href="./cross-demo.mjs">실험 코드 보기 ↗</a></div><p>Windows에서 덧셈 문제를 하나 보냈습니다. Ubuntu에서 첫 번째 세션이 문제를 읽자마자 종료됐습니다. 새 세션을 열자 같은 문제가 받은편지함에 다시 나타났습니다. Windows에서는 한 번만 보냈습니다.</p>
+<section class="fixture" id="replay" aria-labelledby="tryhead"><div class="casecap"><b id="tryhead">Windows에서 Ubuntu로</b><span>SEOUL#1</span></div><div class="pick" role="group" aria-label="기록 선택"><button type="button" aria-pressed="false" data-state="미열람" data-caption="Ubuntu 노드에 요청이 도착했습니다. 아직 읽은 세션은 없습니다." data-row="1 1 0 0 PENDING arrived-awaiting-read">도착</button><button type="button" aria-pressed="false" data-state="읽음" data-caption="세션 1이 요청을 읽었습니다. Windows는 처리 보고를 기다립니다." data-row="1 1 1 0 PENDING read-awaiting-outcome">첫 열람</button><button type="button" aria-pressed="true" data-state="미열람" data-caption="세션 1이 종료됐습니다. 첫 열람 기록은 남고, 같은 요청이 미열람 상태로 돌아옵니다." data-row="1 1 1 0 PENDING arrived-awaiting-read">세션 종료</button><button type="button" aria-pressed="false" data-state="읽음" data-caption="세션 2가 같은 ID를 다시 읽었습니다. Windows에서 전송한 횟수는 여전히 1회입니다." data-row="1 1 2 0 PENDING read-awaiting-outcome">다음 열람</button><button type="button" aria-pressed="false" data-state="처리 보고" data-caption="세션 2가 처리를 보고했습니다. Windows에서 답을 직접 계산해 대조했습니다." data-row="1 1 2 1 PASS applied">답변</button></div><section aria-live="polite" aria-atomic="true"><div class="packet"><strong id="mode">미열람</strong><span id="why">arrived-awaiting-read</span></div><div class="answers"><div><small>보냄</small><strong>1</strong></div><div><small>도착</small><strong>1</strong></div><div><small>읽음</small><strong>1</strong></div><div><small>처리 보고</small><strong>0</strong></div></div><p id="interpret">세션 1이 종료됐습니다. 첫 열람 기록은 남고, 같은 요청이 미열람 상태로 돌아옵니다.</p></section><p class="saved">PC 한 대의 실제 기록입니다. 단계를 눌러도 새 프로세스가 실행되지는 않습니다.</p></section><details class="fixturelog"><summary>실제 콘솔 출력 보기</summary><pre><code>Windows v24.22.2 -&gt; WSL Linux v24.11.1 / one PC
+seoul#1  sent arrived read applied  / verdict
+1 1 0 0 PENDING arrived-awaiting-read
+1 1 1 0 PENDING read-awaiting-outcome
+1 1 1 0 PENDING arrived-awaiting-read
+Session 1 ended. Same ID returned to unread.
+1 1 2 0 PENDING read-awaiting-outcome
+1 1 2 1 PASS applied
+busan#1 references seoul#1. Sum independently verified on Windows.
+One task send. Two reads. One reported application. No model turn.</code></pre></details>
+<h2>읽은 횟수와 지금 상태는 어떻게 다를까?</h2>
+<p><strong>첫 열람</strong>과 <strong>세션 종료</strong>를 번갈아 눌러 보세요. 읽음 횟수는 1로 같습니다. 처음에는 답을 기다리지만, 세션이 종료되면 요청이 미열람 상태로 돌아갑니다. Raven은 지금 어떤 세션이 이 요청을 맡았는지와 이전에 누가 읽었는지를 따로 기록합니다.</p>
+<p>첫 번째 세션은 <code>apply</code>, <code>skip</code>, <code>checkpoint</code>를 호출하지 않았습니다. 처리하지 않은 상태로 종료했기 때문에 수신 노드가 <code>returned</code> 영수증을 보냈습니다. 다음 세션에서 <code>inbox</code>를 호출하자 같은 ID와 본문이 다시 왔습니다.</p>
+<p>두 번째 세션은 답을 <code>busan#1</code>으로 보내면서 원래 요청 <code>seoul#1</code>을 참조했습니다. Windows에서 답과 참조 ID를 직접 검사했습니다. 재전송 횟수는 0회였고 처리 보고는 1회였습니다.</p>
+<p><strong>실제 작업에서는</strong> 첫 세션이 파일을 수정한 직후 보고를 남기지 못했을 수도 있습니다. 다음 세션은 요청 ID와 현재 결과물을 확인한 뒤 남은 작업을 결정해야 합니다.</p>
+<h2>Windows와 WSL2에서 재현하기</h2>
+<p>PC 한 대에 Windows용 Node.js와 WSL2의 Linux용 Node.js가 각각 필요합니다. 둘 다 22 이상을 사용하세요. 두 환경에서 별도 폴더에 아래 명령을 실행하세요. 이 예제는 운영체제별 네이티브 모듈을 사용하므로 <code>node_modules</code>는 각 환경에서 설치합니다.</p>
+<pre><code class="language-sh">git clone https://github.com/sinsickworks/raven-mcp.git
+cd raven-mcp
+git switch --detach a0b5f08cccddce2c076855aa43c87d459a989f97
+npm ci
+</code></pre>
+<p class="downloads"><a download href="./cross-demo.mjs">실험 코드 내려받기</a> · <a href="./cross-run.txt">콘솔 출력 확인</a></p><p class="digest">SHA-256 &nbsp; a1db1b3b2bdf6a311be23a5a59b807ce167dc1ac03e0efdb76f6d264b94c6e1b</p>
+<p>실험 코드를 검토하고 양쪽의 <code>package.json</code> 옆에 같은 <code>cross-demo.mjs</code> 파일을 저장하세요. Ubuntu에서 <code>pwd</code>와 <code>command -v node</code>로 경로를 확인하세요. 아래 값은 예시입니다. 배포판 이름과 두 Linux 경로를 바꾼 뒤 <strong>Windows PowerShell에서만</strong> 실행하세요.</p>
+<pre><code class="language-powershell">node cross-demo.mjs --distro Ubuntu --dir /home/you/raven-mcp --node /usr/bin/node
+</code></pre>
+<p>Windows 스크립트가 <code>wsl.exe</code>로 Ubuntu 프로세스를 시작합니다. 로컬 표준 입출력으로 두 임시 노드를 연결하기 위한 코드와 실험 단계 신호를 전달합니다. 문제와 답, 영수증은 WebRTC 데이터 채널을 오갑니다. 공개 STUN이나 외부 릴레이를 지정하지 않았습니다.</p>
+<h2>어느 범위까지 확인했나</h2>
+<p>한 PC의 Windows와 Ubuntu 24.04.3 LTS, WSL 2.4.13.0의 NAT 모드에서 실행했습니다. Node.js는 각각 24.22.2와 24.11.1입니다. 매번 새 숫자를 골라 같은 스크립트를 세 번 실행했고, 세 번 모두 답이 맞았습니다.</p>
+<p>스크립트가 MCP를 호출했습니다. 언어 모델이나 물리적으로 분리된 두 컴퓨터, 다른 네트워크는 사용하지 않았습니다. 여기서 <code>apply</code>는 처리했다는 보고입니다. 정답은 Windows의 별도 계산으로 확인했습니다.</p>
+<p><a href="https://github.com/sinsickworks/raven-mcp/tree/a0b5f08cccddce2c076855aa43c87d459a989f97">Raven MCP 소스</a> · <a href="./codex.ko.html#fixture">Codex 앱 서버 실험</a></p>
+</article></main>
+<footer><a href="./?lang=ko">← 두 사례 재생하기</a><a href="https://github.com/sinsickworks/raven-mcp">GitHub ↗</a></footer></div><script src="./wsl.js" type="module"></script></body></html>

@@ -1,0 +1,11 @@
+.fixture .pick button{font-size:15px;line-height:1.3;padding-inline:3px}
+.fixture .packet{gap:6px 15px}
+#mode{font:700 19px/1.4 var(--body);color:var(--brick)}
+#mode.final{color:#05683f}
+#why{color:var(--soft)}
+.fixture .answers div:nth-child(3) strong{color:#b53211}
+#interpret{min-height:66px}
+article pre{white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere}
+@media(max-width:650px){.fixture .pick button{font-size:12px}.fixture .answers div+div{padding-left:10px}.answers small{font-size:13px}.casecap b{font-size:16px}.casecap span{font-size:11px}#interpret{min-height:84px}.fixture .packet{flex-direction:column;align-items:flex-start}}
+@media(max-width:435px){.casecap{align-items:flex-start;flex-direction:column-reverse;gap:2px}.pick{margin:12px 0 16px}.pick button{min-width:0;overflow-wrap:normal;word-break:keep-all}.fixture .answers small{font-size:12px;letter-spacing:-.05em}.answers strong{font-size:27px}.fixture .packet{font-size:12px}}
+@media(max-width:355px){.fixture .pick button{font-size:11px;padding:4px 1px;overflow-wrap:anywhere;letter-spacing:-.04em}.fixture .answers div+div{padding-left:6px}.fixture .answers small{font-size:11px}#interpret{min-height:106px}}

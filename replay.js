@@ -10,6 +10,7 @@ const messages = {
  en:{
   article:'Why one checkpoint changes the verdict',
   codex:'Test a handoff with the Codex app server',
+  wsl:'One send from Windows, two reads in WSL',
   watch:'Watch both cases in 23 seconds',
   recap:'The first request reaches Busan, but session 2 skips its inbox and calls checkpoint. Session 3 reads the request and reports handling it. In the second case, a missing receipt prompts a retry on reconnect. The receiving node discards the duplicate. The agent reads one item.',
   star:'Star on GitHub', kicker:'AGENT MESSAGE REPLAY',
@@ -44,6 +45,7 @@ const messages = {
  ko:{
   article:'확인 기록 한 줄이 판정을 바꾸는 이유',
   codex:'Codex 앱 서버로 요청 전달 테스트하기',
+  wsl:'한 번 보낸 요청을 WSL에서 두 번 읽은 이유',
   watch:'23초 영상으로 두 사례 보기',
   recap:'첫 번째 요청은 부산 노드에 도착했지만 세션 2가 받은편지함을 열지 않고 checkpoint를 호출합니다. 세션 3에서 요청을 읽고 처리를 보고합니다. 두 번째 사례에서는 영수증이 오지 않아 재연결 후 같은 메시지를 다시 보냅니다. 부산 노드가 중복을 걸러 에이전트는 한 건만 읽습니다.',
   star:'GitHub 스타',kicker:'에이전트 메시지 재생',
@@ -76,8 +78,28 @@ const messages = {
   ]
  }
 };
+function localize(){
+ const t=messages[lang];
+ document.documentElement.lang=lang;
+ $('#article').href=lang==='ko'?'./handoff.ko.html':'./handoff.html';
+ $('#codex').href=lang==='ko'?'./codex.ko.html':'./codex.html';
+ if($('#wsl')) $('#wsl').href=lang==='ko'?'./wsl.ko.html':'./wsl.html';
+ if($('#clip').lang!==lang){
+  $('#clip').lang=lang;
+  $('#clip').src='./raven-'+lang+'.mp4';
+  $('#clip').setAttribute('aria-label',t.watch);
+ }
+ document.title=lang==='ko'?'Raven MCP — 메시지는 도착했는데 왜 안 읽었지?':'Raven MCP — The message arrived. Did the agent read it?';
+ document.querySelectorAll('[data-i]').forEach(el=>el.textContent=t[el.dataset.i]);
+ document.querySelectorAll('[data-case]').forEach(el=>el.setAttribute('aria-pressed',String(+el.dataset.case===mode)));
+ $('#headline').replaceChildren(t.title[mode*2],document.createElement('br'),Object.assign(document.createElement('span'),{textContent:t.title[mode*2+1]}));
+ $('#lang').textContent=lang==='en'?'한국어':'English';
+ $('#lang').lang=lang==='en'?'ko':'en';
+ return t;
+}
+localize();
 const events = await fetch('./trace.json').then(r=>{if(!r.ok) throw new Error('Trace unavailable');return r.json()}).catch(()=>{
- $('#step').textContent='The replay could not load. Try reloading this page.';
+ $('#step').textContent=lang==='ko'?'기록을 불러오지 못했습니다. 페이지를 새로 고쳐 보세요.':'The replay could not load. Try reloading this page.';
  $('#go').disabled=true;
  return [];
 });
@@ -93,21 +115,7 @@ function delivery(upto,id){
  return judge(view,{id}).deliveries[0];
 }
 function render(animate=true){
- const t=messages[lang];
- document.documentElement.lang=lang;
- $('#article').href=lang==='ko'?'./handoff.ko.html':'./handoff.html';
- $('#codex').href=lang==='ko'?'./codex.ko.html':'./codex.html';
- if($('#clip').lang!==lang){
-  $('#clip').lang=lang;
-  $('#clip').src='./raven-'+lang+'.mp4';
-  $('#clip').setAttribute('aria-label',t.watch);
- }
- document.title=lang==='ko'?'Raven MCP — 메시지는 도착했는데 왜 안 읽었지?':'Raven MCP — The message arrived. Did the agent read it?';
- document.querySelectorAll('[data-i]').forEach(el=>el.textContent=t[el.dataset.i]);
- document.querySelectorAll('[data-case]').forEach(el=>el.setAttribute('aria-pressed',String(+el.dataset.case===mode)));
- $('#headline').replaceChildren(t.title[mode*2],document.createElement('br'),Object.assign(document.createElement('span'),{textContent:t.title[mode*2+1]}));
- $('#lang').textContent=lang==='en'?'한국어':'English';
- $('#lang').lang=lang==='en'?'ko':'en';
+ const t=localize();
  const steps=t.cases[mode];
  const [n,step,detail,cta]=steps[pos];
  const d=delivery(n,'seoul#'+(mode+2));

@@ -10,6 +10,7 @@ This branch serves a browser replay of one local Raven demo. The browser compute
 - Case 1 starts at an unread checkpoint. Choose **Start over** to step from the first send. Case 2 simulates a dropped receipt in the demo process. Only the sender's knowledge is shown.
 - An apply receipt records the receiving agent’s report. The demo does not verify changes to a codebase.
 - The [field note](https://sinsickworks.github.io/raven-mcp/handoff.html) ([한국어](https://sinsickworks.github.io/raven-mcp/handoff.ko.html)) lets you remove a single checkpoint and compare the verdicts. To run the small `compare.mjs` example, save it in a checkout of the main project, alongside `src/` and `test/`.
+- [Codex app server](https://sinsickworks.github.io/raven-mcp/codex.html) compares an HTTP result and a reported outcome. [Windows and WSL2](https://sinsickworks.github.io/raven-mcp/wsl.html) traces a task returned to the inbox after a session ends. Both pages include runnable scripts and recorded output from one PC.
 
 To serve this branch locally, run `python -m http.server 8000 --bind 127.0.0.1` and open http://127.0.0.1:8000/. The demo in the [main branch](https://github.com/sinsickworks/raven-mcp/tree/main#demo) runs the actual processes.
 

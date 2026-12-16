@@ -1,0 +1,10 @@
+Windows v24.22.2 -> WSL Linux v24.11.1 / one PC
+seoul#1  sent arrived read applied  / verdict
+1 1 0 0 PENDING arrived-awaiting-read
+1 1 1 0 PENDING read-awaiting-outcome
+1 1 1 0 PENDING arrived-awaiting-read
+Session 1 ended. Same ID returned to unread.
+1 1 2 0 PENDING read-awaiting-outcome
+1 1 2 1 PASS applied
+busan#1 references seoul#1. Sum independently verified on Windows.
+One task send. Two reads. One reported application. No model turn.

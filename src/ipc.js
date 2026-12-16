@@ -12,6 +12,8 @@
 //   node -> client    { nonce: n, proof: HMAC(token, server|c|n) }
 //   client -> node    { role, proof: HMAC(token, client|role|c|n) }
 //   node -> client    { ok: true, ...hello }, then { id, method, params } calls
+//
+// Both sides give up on a handshake that has not finished within five seconds.
 
 import { createHash, createHmac } from 'node:crypto';
 import { existsSync, unlinkSync } from 'node:fs';
@@ -66,6 +68,10 @@ export class ControlError extends Error {
 const unverified = () => new ControlError('unverified-node', 'Whatever answers on this node\'s control connection could not prove that it is this Raven node. '
   + 'Another program may be listening there, or the node was started from a different home or by an older version of Raven. '
   + 'Nothing secret was sent to it. Stop that process, then start the node again with "raven up".');
+
+const silent = ms => new ControlError('not-answering', `The handshake on this node's control connection did not finish within ${ms / 1000} seconds. `
+  + 'The node may be too busy to answer, or another program may be listening there in its place. Nothing secret was sent to it. '
+  + 'Try again; if it keeps happening, end the node\'s process and anything else that may be listening in its place, then start the node again with "raven up".');
 
 /**
  * handlers.open(role) -> context, handlers.call(context, method, params) -> result,
@@ -150,18 +156,20 @@ export async function serveControl(home, token, handlers, { handshakeMs = HANDSH
   };
 }
 
-export async function connectControl(home, role) {
+/**
+ * Opens a control connection as role ("admin" or "agent"). Rejects with a
+ * ControlError when no node runs there, when whatever answers cannot prove it
+ * is this node, or when the handshake has not finished within handshakeMs.
+ */
+export async function connectControl(home, role, { handshakeMs = HANDSHAKE_MS } = {}) {
   const store = new Store(home);
   if (!store.exists()) throw new ControlError('no-node', `No Raven node in ${store.home}. Run "raven init --label <name>" first.`);
   const token = store.token();
   const socket = net.connect(controlPath(home));
-  await new Promise((resolve, reject) => {
-    socket.once('connect', resolve);
-    socket.once('error', () => reject(new ControlError('not-running', 'The Raven node is not running. Start it with "raven up".')));
-  });
   const pending = new Map();
   const mine = randomId(32);
   let hello;
+  let connected = false;
   let verified = false;
   let next = 1;
   let closed = false;
@@ -172,7 +180,18 @@ export async function connectControl(home, role) {
     waiter?.reject(error);
     socket.destroy();
   };
-  lines(socket, line => {
+  // A node too busy to answer and a listener that never answers look the same
+  // from here; either way the caller gets an error instead of waiting forever.
+  const timer = setTimeout(() => stop(silent(handshakeMs)), handshakeMs);
+  timer.unref();
+  socket.once('connect', () => {
+    connected = true;
+    write(socket, { nonce: mine });
+  });
+  socket.on('error', () => {
+    if (!connected) stop(new ControlError('not-running', 'The Raven node is not running. Start it with "raven up".'));
+  });
+  const onLine = line => {
     let message;
     try {
       message = JSON.parse(line);
@@ -183,7 +202,7 @@ export async function connectControl(home, role) {
     if (!verified) {
       // Only a process that holds this home's token can answer our nonce.
       const theirs = nonceOf(message);
-      if (!theirs || !sameText(message.proof ?? '', proof(token, 'server', mine, theirs))) {
+      if (!theirs || typeof message.proof !== 'string' || !sameText(message.proof, proof(token, 'server', mine, theirs))) {
         stop(unverified());
         return;
       }
@@ -203,6 +222,14 @@ export async function connectControl(home, role) {
     pending.delete(message.id);
     if (message.error) waiter.reject(new ControlError(message.error.code, message.error.message));
     else waiter.resolve(message.result);
+  };
+  lines(socket, line => {
+    try {
+      onLine(line);
+    } catch {
+      // Whatever answered sent a line this client cannot use: end the connection, do not crash.
+      stop(verified ? new ControlError('closed', 'The node closed the connection.') : unverified());
+    }
   });
   socket.on('close', () => {
     closed = true;
@@ -210,9 +237,12 @@ export async function connectControl(home, role) {
     for (const waiter of pending.values()) waiter.reject(new ControlError('closed', 'The Raven node stopped.'));
     pending.clear();
   });
-  socket.on('error', () => {});
-  write(socket, { nonce: mine });
-  const info = await ready;
+  let info;
+  try {
+    info = await ready;
+  } finally {
+    clearTimeout(timer);
+  }
   return {
     info,
     get closed() { return closed; },

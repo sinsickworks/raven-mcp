@@ -2,6 +2,7 @@
 // know the token in the node's home, and the token never crosses the
 // connection. Its name can be predicted, so a fake may be listening there.
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { createHmac } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import net from 'node:net';
@@ -211,4 +212,66 @@ test('a recorded client proof does not open another connection', { timeout: 20_0
   } finally {
     await server.close();
   }
+});
+
+test('a listener that never answers, or answers with something unusable, gives an error: no hang and no crash', { timeout: 20_000 }, async () => {
+  const store = newHome();
+  const token = store.token();
+  const sockets = new Set();
+  let answer = null;
+  const fake = net.createServer(socket => {
+    sockets.add(socket);
+    socket.setEncoding('utf8');
+    socket.on('data', () => answer && socket.write(answer));
+    socket.on('error', () => {});
+  });
+  await new Promise(resolve => fake.listen(controlPath(store.home), resolve));
+  try {
+    const started = Date.now();
+    await assert.rejects(connectControl(store.home, 'admin', { handshakeMs: 200 }), error => {
+      assert.equal(error.code, 'not-answering');
+      assert.match(error.message, /within 0\.2 seconds/);
+      assert.match(error.message, /too busy to answer, or another program may be listening there/);
+      assert.match(error.message, /Nothing secret was sent/);
+      assert.deepEqual(scanForLeaks(error.message, [token, store.home]), []);
+      return true;
+    });
+    const waited = Date.now() - started;
+    assert.ok(waited >= 150 && waited < 3000, `gave up after ${waited} ms`);
+
+    // JSON that is no proof, including a proof that cannot even be turned into text.
+    for (const line of ['null', '[]', '5', '"x"', JSON.stringify({ nonce: randomId(32), proof: { toString: 1 } })]) {
+      answer = `${line}\n`;
+      await assert.rejects(connectControl(store.home, 'agent', { handshakeMs: 2000 }), error => error.code === 'unverified-node', line);
+    }
+  } finally {
+    for (const socket of sockets) socket.destroy();
+    await new Promise(resolve => fake.close(resolve));
+  }
+});
+
+test('the client handshake timer keeps no process alive', { timeout: 20_000 }, async () => {
+  const store = newHome();
+  const module = name => JSON.stringify(new URL(`../../src/${name}.js`, import.meta.url).href);
+  const script = `
+    import { connectControl, serveControl } from ${module('ipc')};
+    import { Store } from ${module('store')};
+    const store = new Store(process.argv[1]);
+    const server = await serveControl(store.home, store.token(), { open: role => ({ hello: { role } }), call: async () => 'pong', close: () => {} });
+    const control = await connectControl(store.home, 'admin');
+    console.log(await control.call('ping'));
+    control.close();
+    await server.close();
+  `;
+  const started = Date.now();
+  const result = await new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, ['--input-type=module', '-e', script, store.home], { windowsHide: true });
+    let out = '';
+    child.stdout.setEncoding('utf8').on('data', chunk => { out += chunk; });
+    child.stderr.setEncoding('utf8').on('data', chunk => { out += chunk; });
+    const timer = setTimeout(() => { child.kill(); reject(new Error('the client process did not exit by itself')); }, 15_000);
+    child.on('close', code => { clearTimeout(timer); resolve({ code, out }); });
+  });
+  assert.deepEqual([result.code, result.out.trim()], [0, 'pong']);
+  assert.ok(Date.now() - started < 4000, 'it did not wait for the 5 s handshake timer');
 });

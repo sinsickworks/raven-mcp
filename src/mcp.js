@@ -41,6 +41,7 @@ const MESSAGES = {
   'not-running': 'The Raven node is not running. A person needs to start it with "raven up".',
   unauthorized: 'The Raven node refused this agent. A person needs to check the node\'s home directory.',
   'unverified-node': 'Something that could not prove it is this Raven node answered its control connection, so nothing was sent to it. A person needs to check it with "raven status".',
+  'not-answering': 'The Raven node did not answer its control connection in time, so nothing was sent. It may be busy: try again shortly. If it keeps happening, a person needs to check the node.',
   closed: 'The Raven node stopped during the call. Try again after it is back.'
 };
 

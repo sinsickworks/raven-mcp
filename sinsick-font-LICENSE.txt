@@ -1,0 +1,55 @@
+신식수공업체 사용 조건
+Sinsick Works Typeface License   /   1.0
+
+© 2026 신식수공업 SINSICK WORKS
+
+개인과 기업 모두 상업적·비상업적 작업에 신식수공업체를 무료로 사용할 수 있습니다.
+폰트 파일의 수정과 재배포는 먼저 신식수공업에 문의해 허락을 받아 주세요.
+
+1. 무료로 할 수 있는 일
+
+글꼴을 설치해 문서, 인쇄물, 포장, 간판, 로고, 이미지, 영상 등을 만들고
+그 결과물을 공개하거나 판매할 수 있습니다. 결과물에 출처를 표시할 의무는 없습니다.
+완성한 디자인 속 글자를 도형으로 바꿔 다듬는 것도 가능합니다.
+
+문서에서 글자가 보이도록 글꼴을 포함하거나 운영하는 웹사이트에 제공된
+WOFF2 원본을 올려 웹폰트로 사용할 수 있습니다. 문서로 내보낼 때 프로그램이
+자동으로 포함하는 일부 글자도 이 범위에 들어갑니다.
+
+2. 별도 허락이 필요한 일
+
+글꼴 자체를 고치거나 이름을 바꾸고, 일부 글자만 추려 새 폰트 파일을 만들거나
+다른 형식으로 변환하는 일은 먼저 문의해 주세요. 폰트 파일을 다른 곳에 올려
+다운로드하게 하거나, 묶음 상품·앱·서비스에 파일을 넣어 배포하거나, 파일 자체를
+판매하는 일도 동일합니다.
+
+누군가에게 글꼴을 소개할 때는 아래 공식 배포 주소를 자유롭게 공유해 주세요.
+법령이나 GitHub 이용약관에 따라 허용되는 권한은 이 조건으로 제한되지 않습니다.
+
+공식 배포   https://github.com/sinsickworks/sinsick-font
+문의        maker@sinsickworks.com
+
+
+English
+
+You may use Sinsick Works free of charge for personal and commercial projects.
+Please contact SINSICK WORKS for permission before modifying or redistributing
+the font files.
+
+You may create, publish and sell work made with the typeface, including print,
+signage, packaging, logos, images and video. Attribution in your work is optional.
+You may convert text to outlines and adjust those outlines in a finished design.
+
+Document embedding, including automatic subsetting on export, is allowed.
+You may serve the supplied WOFF2 files unchanged to display text on websites
+you operate.
+
+Editing, renaming, subsetting or converting the font into a separate font file
+requires prior permission. So does mirroring, selling, bundling or distributing
+font files, including shipping them with apps, services or collections.
+
+You are welcome to share the official download link. Rights granted by applicable
+law or by the GitHub Terms of Service are unaffected.
+
+Official downloads   https://github.com/sinsickworks/sinsick-font
+Contact              maker@sinsickworks.com

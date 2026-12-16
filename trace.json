@@ -1,0 +1,406 @@
+[
+  {
+    "n": 2,
+    "kind": "link-open",
+    "link": 1,
+    "peer": "busan",
+    "at": 14
+  },
+  {
+    "n": 3,
+    "kind": "peer-session",
+    "session": 0,
+    "event": "hello",
+    "peer": "busan",
+    "at": 17,
+    "peerAt": 15
+  },
+  {
+    "n": 5,
+    "kind": "peer-session",
+    "session": 1,
+    "event": "start",
+    "ref": 5,
+    "peer": "busan",
+    "at": 1539,
+    "peerAt": 1537
+  },
+  {
+    "n": 6,
+    "kind": "queued",
+    "change": "seoul#1",
+    "session": 1,
+    "peer": "busan",
+    "at": 1574
+  },
+  {
+    "n": 7,
+    "kind": "sent",
+    "change": "seoul#1",
+    "link": 1,
+    "peer": "busan",
+    "at": 1581
+  },
+  {
+    "n": 8,
+    "kind": "receipt",
+    "change": "seoul#1",
+    "stage": "arrived",
+    "link": 1,
+    "session": null,
+    "dup": false,
+    "ref": 6,
+    "peer": "busan",
+    "at": 1586,
+    "peerAt": 1582
+  },
+  {
+    "n": 9,
+    "kind": "receipt",
+    "change": "seoul#1",
+    "stage": "read",
+    "link": null,
+    "session": 1,
+    "dup": false,
+    "ref": 7,
+    "peer": "busan",
+    "at": 1606,
+    "peerAt": 1604
+  },
+  {
+    "n": 10,
+    "kind": "peer-session",
+    "session": 1,
+    "event": "inbox",
+    "ref": 8,
+    "peer": "busan",
+    "at": 1607,
+    "peerAt": 1605
+  },
+  {
+    "n": 11,
+    "kind": "receipt",
+    "change": "seoul#1",
+    "stage": "applied",
+    "link": null,
+    "session": 1,
+    "dup": false,
+    "ref": 9,
+    "peer": "busan",
+    "at": 1614,
+    "peerAt": 1611
+  },
+  {
+    "n": 12,
+    "kind": "peer-checkpoint",
+    "session": 1,
+    "unread": [],
+    "unhandled": [],
+    "ref": 10,
+    "peer": "busan",
+    "at": 1618,
+    "peerAt": 1616
+  },
+  {
+    "n": 13,
+    "kind": "peer-session",
+    "session": 1,
+    "event": "end",
+    "ref": 11,
+    "peer": "busan",
+    "at": 1676,
+    "peerAt": 1674
+  },
+  {
+    "n": 14,
+    "kind": "queued",
+    "change": "seoul#2",
+    "session": 1,
+    "peer": "busan",
+    "at": 1701
+  },
+  {
+    "n": 15,
+    "kind": "sent",
+    "change": "seoul#2",
+    "link": 1,
+    "peer": "busan",
+    "at": 1703
+  },
+  {
+    "n": 16,
+    "kind": "receipt",
+    "change": "seoul#2",
+    "stage": "arrived",
+    "link": 1,
+    "session": null,
+    "dup": false,
+    "ref": 12,
+    "peer": "busan",
+    "at": 1706,
+    "peerAt": 1703
+  },
+  {
+    "n": 17,
+    "kind": "peer-session",
+    "session": 2,
+    "event": "start",
+    "ref": 13,
+    "peer": "busan",
+    "at": 2275,
+    "peerAt": 2273
+  },
+  {
+    "n": 18,
+    "kind": "peer-checkpoint",
+    "session": 2,
+    "unread": [
+      "seoul#2"
+    ],
+    "unhandled": [],
+    "ref": 14,
+    "peer": "busan",
+    "at": 2580,
+    "peerAt": 2577
+  },
+  {
+    "n": 19,
+    "kind": "peer-session",
+    "session": 2,
+    "event": "end",
+    "ref": 15,
+    "peer": "busan",
+    "at": 2649,
+    "peerAt": 2647
+  },
+  {
+    "n": 20,
+    "kind": "peer-session",
+    "session": 3,
+    "event": "start",
+    "ref": 16,
+    "peer": "busan",
+    "at": 3235,
+    "peerAt": 3233
+  },
+  {
+    "n": 21,
+    "kind": "receipt",
+    "change": "seoul#2",
+    "stage": "read",
+    "link": null,
+    "session": 3,
+    "dup": false,
+    "ref": 17,
+    "peer": "busan",
+    "at": 3268,
+    "peerAt": 3266
+  },
+  {
+    "n": 22,
+    "kind": "peer-session",
+    "session": 3,
+    "event": "inbox",
+    "ref": 18,
+    "peer": "busan",
+    "at": 3269,
+    "peerAt": 3267
+  },
+  {
+    "n": 23,
+    "kind": "receipt",
+    "change": "seoul#2",
+    "stage": "applied",
+    "link": null,
+    "session": 3,
+    "dup": false,
+    "ref": 19,
+    "peer": "busan",
+    "at": 3281,
+    "peerAt": 3280
+  },
+  {
+    "n": 24,
+    "kind": "peer-checkpoint",
+    "session": 3,
+    "unread": [],
+    "unhandled": [],
+    "ref": 20,
+    "peer": "busan",
+    "at": 3285,
+    "peerAt": 3283
+  },
+  {
+    "n": 25,
+    "kind": "peer-session",
+    "session": 3,
+    "event": "end",
+    "ref": 21,
+    "peer": "busan",
+    "at": 3351,
+    "peerAt": 3349
+  },
+  {
+    "n": 26,
+    "kind": "link-closed",
+    "link": 1,
+    "peer": "busan",
+    "at": 3400
+  },
+  {
+    "n": 27,
+    "kind": "link-open",
+    "link": 2,
+    "peer": "busan",
+    "at": 3847
+  },
+  {
+    "n": 28,
+    "kind": "peer-session",
+    "session": 3,
+    "event": "hello",
+    "peer": "busan",
+    "at": 3853,
+    "peerAt": 3852
+  },
+  {
+    "n": 29,
+    "kind": "queued",
+    "change": "seoul#3",
+    "session": 1,
+    "peer": "busan",
+    "at": 3952
+  },
+  {
+    "n": 30,
+    "kind": "sent",
+    "change": "seoul#3",
+    "link": 2,
+    "peer": "busan",
+    "at": 3952
+  },
+  {
+    "n": 31,
+    "kind": "link-closed",
+    "link": 2,
+    "peer": "busan",
+    "at": 4251
+  },
+  {
+    "n": 32,
+    "kind": "link-open",
+    "link": 3,
+    "peer": "busan",
+    "at": 4690
+  },
+  {
+    "n": 33,
+    "kind": "sent",
+    "change": "seoul#3",
+    "link": 3,
+    "peer": "busan",
+    "at": 4692
+  },
+  {
+    "n": 34,
+    "kind": "peer-session",
+    "session": 3,
+    "event": "hello",
+    "peer": "busan",
+    "at": 4699,
+    "peerAt": 4697
+  },
+  {
+    "n": 35,
+    "kind": "receipt",
+    "change": "seoul#3",
+    "stage": "arrived",
+    "link": null,
+    "session": null,
+    "dup": false,
+    "ref": 25,
+    "peer": "busan",
+    "at": 4701,
+    "peerAt": 3956
+  },
+  {
+    "n": 36,
+    "kind": "receipt",
+    "change": "seoul#3",
+    "stage": "arrived",
+    "link": 3,
+    "session": null,
+    "dup": true,
+    "ref": 29,
+    "peer": "busan",
+    "at": 4705,
+    "peerAt": 4702
+  },
+  {
+    "n": 37,
+    "kind": "peer-session",
+    "session": 4,
+    "event": "start",
+    "ref": 30,
+    "peer": "busan",
+    "at": 5291,
+    "peerAt": 5288
+  },
+  {
+    "n": 38,
+    "kind": "receipt",
+    "change": "seoul#3",
+    "stage": "read",
+    "link": null,
+    "session": 4,
+    "dup": false,
+    "ref": 31,
+    "peer": "busan",
+    "at": 5320,
+    "peerAt": 5318
+  },
+  {
+    "n": 39,
+    "kind": "peer-session",
+    "session": 4,
+    "event": "inbox",
+    "ref": 32,
+    "peer": "busan",
+    "at": 5322,
+    "peerAt": 5319
+  },
+  {
+    "n": 40,
+    "kind": "receipt",
+    "change": "seoul#3",
+    "stage": "applied",
+    "link": null,
+    "session": 4,
+    "dup": false,
+    "ref": 33,
+    "peer": "busan",
+    "at": 5333,
+    "peerAt": 5330
+  },
+  {
+    "n": 41,
+    "kind": "peer-checkpoint",
+    "session": 4,
+    "unread": [],
+    "unhandled": [],
+    "ref": 34,
+    "peer": "busan",
+    "at": 5337,
+    "peerAt": 5334
+  },
+  {
+    "n": 42,
+    "kind": "peer-session",
+    "session": 4,
+    "event": "end",
+    "ref": 35,
+    "peer": "busan",
+    "at": 5403,
+    "peerAt": 5401
+  }
+]

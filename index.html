@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Raven MCP — The message arrived. Did the agent read it?</title>
+<meta name="description" content="Replay a missed handoff between two MCP clients. Follow WebRTC delivery receipts through a session restart and a lost acknowledgment.">
+<link rel="icon" type="image/svg+xml" href="./raven.svg">
+<link rel="canonical" href="https://sinsickworks.github.io/raven-mcp/">
+<meta name="theme-color" content="#f6f4ed">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Raven MCP — Delivered. Still unread.">
+<meta property="og:description" content="Walk through two real demo traces, from a missed inbox to a duplicate delivery. Try the open-source verdict engine in your browser.">
+<meta property="og:image" content="https://sinsickworks.github.io/raven-mcp/card.png">
+<meta property="og:url" content="https://sinsickworks.github.io/raven-mcp/">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Raven receipt for seoul#2 at the checkpoint. Sent once, arrived once, still unread.">
+<link rel="alternate" hreflang="ko" href="https://sinsickworks.github.io/raven-mcp/?lang=ko">
+<link rel="alternate" hreflang="en" href="https://sinsickworks.github.io/raven-mcp/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@sinsickworks">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+<symbol id="next" viewBox="0 0 24 24"><path d="M2 12h19m-8-8 8 8-8 8"/></symbol>
+<symbol id="reset" viewBox="0 0 24 24"><path d="M3 3v7h7M3.4 10a9 9 0 1 1 .6 6"/></symbol>
+<symbol id="star" viewBox="0 0 24 24"><path d="m12 2 3.05 6.25L22 9.3l-5 4.8 1.2 6.9-6.2-3.23L5.8 21 7 14.1 2 9.3l6.95-1.05Z"/></symbol>
+<symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h1"/></symbol>
+</defs></svg>
+<div class="page">
+<header>
+<a class="brand" href="./" aria-label="Raven MCP"><img src="./raven.svg" width="49" height="38" alt="">Raven<span>MCP</span></a>
+<nav><button id="lang" type="button">한국어</button><a class="gh" href="https://github.com/sinsickworks/raven-mcp"><svg class="icon"><use href="#star"/></svg><span data-i="star">Star on GitHub</span></a></nav>
+</header>
+<main>
+<section class="hero">
+<div class="intro">
+<div class="eyebrow"><b></b> <span data-i="kicker">AGENT MESSAGE REPLAY</span></div>
+<h1 id="headline">Delivered.<br>Still unread.</h1>
+<p data-i="lead" id="lead">Raven tracks handoffs between AI agents using MCP and WebRTC. Step through a real demo run to see where a request stopped.</p>
+<div class="cases" role="group" aria-label="Replay">
+<button type="button" aria-pressed="true" data-case="0"><span>01</span><b data-i="inbox">Missed inbox</b></button>
+<button type="button" aria-pressed="false" data-case="1"><span>02</span><b data-i="lost">Lost receipt</b></button>
+</div>
+<div class="guide">
+<div class="meta"><span id="number"></span><span id="event"></span></div>
+<h2 id="step"></h2>
+<p id="explain"></p>
+<div class="controls">
+<button type="button" id="back" aria-label="Previous event"><svg class="icon"><use href="#next"/></svg></button>
+<button type="button" id="go"><span></span><svg class="icon"><use href="#next"/></svg></button>
+<button type="button" id="restart"><svg class="icon"><use href="#reset"/></svg><span data-i="reset">Start over</span></button></div>
+</div>
+</div>
+<div class="machine">
+<div class="slot"><i></i><i></i><i></i><span>RAVEN &nbsp; / &nbsp; MCP</span><div></div></div>
+<div class="receipt" id="ticket" data-state="fail" aria-live="polite" aria-atomic="true">
+<div class="sliptop"><img src="./raven.svg" alt="" width="72" height="56"><span>RAVEN<br><small data-i="receipt">DELIVERY RECEIPT</small></span>
+<div id="stamp"></div></div>
+<div class="route">seoul <span>→</span> busan</div>
+<div class="row sub"><span id="msgid"></span><span id="link"></span></div>
+<ol id="metrics"></ol>
+<div class="reason"><small data-i="finding">FINDING</small><b id="reason"></b></div>
+<div class="stub"><span id="footnote"></span><div class="barcode" aria-hidden="true"></div><span>RAVEN &nbsp;·&nbsp; WEBRTC &nbsp;·&nbsp; MCP</span></div>
+</div>
+</div>
+</section>
+<section class="inspect">
+<details id="raw"><summary><span data-i="inspect">Inspect the MCP and CLI output</span><code>why_not_applied</code></summary>
+<h3 class="cmd">MCP &nbsp; / &nbsp; why_not_applied({ peer: "busan" })</h3><pre id="mcp"></pre>
+<h3 class="cmd" id="command"></h3><pre id="cli"></pre><p data-i="calc">The page runs Raven’s own JavaScript judge and CLI formatter on the selected part of the trace. Message bodies and node IDs are omitted.</p>
+<div class="links"><a href="./trace.json" data-i="trace">View the trace</a><a href="https://github.com/sinsickworks/raven-mcp/blob/a0b5f08cccddce2c076855aa43c87d459a989f97/src/judge.js" data-i="judge">Read the judge</a></div>
+</details>
+<details id="film"><summary><span data-i="watch">Watch both cases in 23 seconds</span><code>00:23 · MP4</code></summary>
+<div class="movie"><video id="clip" playsinline controls muted preload="none" width="1080" height="1080" aria-describedby="recap"></video>
+<div><p id="recap" data-i="recap"></p><div class="links"><a href="./raven-en.mp4" download lang="en">English ↓</a><a href="./raven-ko.mp4" download lang="ko">한국어 ↓</a></div></div></div>
+</details>
+</section>
+<section class="run">
+<div><h2 data-i="try">Run it locally</h2><p data-i="scope">The recorded run used two node processes, two scripted MCP clients at a time and a local relay on one Windows PC. The browser replays events. The local demo opens a real WebRTC data channel.</p><p data-i="limit">An apply receipt means the agent reported handling the task. Raven doesn’t inspect the code it wrote.</p></div>
+<div class="setup"><div class="codebar"><span>NODE.JS 22+ &nbsp; · &nbsp; GIT &nbsp; · &nbsp; NPM</span><button id="copy" type="button"><svg class="icon"><use href="#copy"/></svg><span data-i="copy">Copy</span></button></div>
+<pre id="commands">git clone https://github.com/sinsickworks/raven-mcp.git
+cd raven-mcp
+npm ci
+npm run demo</pre>
+<a class="source" href="https://github.com/sinsickworks/raven-mcp"><span data-i="github">Explore the project on GitHub</span><svg class="icon"><use href="#out"/></svg></a>
+</div></section>
+</main>
+<footer><a href="https://sinsickworks.com/"><img width="27" height="17" src="./studio.svg" alt=""> SINSICK WORKS</a><span><a href="https://github.com/sinsickworks/raven-mcp/blob/main/LICENSE">MIT</a> &nbsp; / &nbsp; <a href="https://github.com/sinsickworks/raven-mcp/blob/a0b5f08cccddce2c076855aa43c87d459a989f97/scripts/demo.js">TRACE @ a0b5f08</a></span></footer>
+</div>
+<noscript>JavaScript runs the verdict engine here. You can also <a href="https://github.com/sinsickworks/raven-mcp">run the demo from GitHub</a>.</noscript>
+<script type="module" src="./replay.js"></script>
+</body>
+</html>

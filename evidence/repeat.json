@@ -4,7 +4,7 @@
   "environment": {
     "platform": "win32 10.0.26300 x64",
     "node": "v24.22.2",
-    "raven": "0.1.0",
+    "raven": "0.1.1",
     "nodeDatachannel": "0.33.7",
     "mcpSdk": "2.5.0"
   },
@@ -13,15 +13,15 @@
   "asExpected": 20,
   "deviations": 0,
   "seconds": {
-    "min": 6.3,
-    "median": 6.9,
-    "max": 7.3
+    "min": 7.1,
+    "median": 7.5,
+    "max": 8.5
   },
   "results": [
     {
       "run": 1,
       "ok": true,
-      "seconds": 6.5,
+      "seconds": 7.4,
       "links": {
         "paired": 1,
         "afterFirstRestart": 2,
@@ -32,7 +32,7 @@
     {
       "run": 2,
       "ok": true,
-      "seconds": 7,
+      "seconds": 7.6,
       "links": {
         "paired": 1,
         "afterFirstRestart": 2,
@@ -43,7 +43,7 @@
     {
       "run": 3,
       "ok": true,
-      "seconds": 6.7,
+      "seconds": 7.3,
       "links": {
         "paired": 1,
         "afterFirstRestart": 2,
@@ -54,7 +54,7 @@
     {
       "run": 4,
       "ok": true,
-      "seconds": 6.8,
+      "seconds": 8.4,
       "links": {
         "paired": 1,
         "afterFirstRestart": 2,
@@ -65,7 +65,7 @@
     {
       "run": 5,
       "ok": true,
-      "seconds": 6.5,
+      "seconds": 7.6,
       "links": {
         "paired": 1,
         "afterFirstRestart": 2,
@@ -76,7 +76,7 @@
     {
       "run": 6,
       "ok": true,
-      "seconds": 7,
+      "seconds": 7.5,
       "links": {
         "paired": 1,
         "afterFirstRestart": 2,
@@ -87,7 +87,7 @@
     {
       "run": 7,
       "ok": true,
-      "seconds": 6.9,
+      "seconds": 7.4,
       "links": {
         "paired": 1,
         "afterFirstRestart": 2,
@@ -98,7 +98,7 @@
     {
       "run": 8,
       "ok": true,
-      "seconds": 6.8,
+      "seconds": 7.6,
       "links": {
         "paired": 1,
         "afterFirstRestart": 2,
@@ -109,7 +109,7 @@
     {
       "run": 9,
       "ok": true,
-      "seconds": 7.3,
+      "seconds": 7.6,
       "links": {
         "paired": 1,
         "afterFirstRestart": 2,
@@ -120,7 +120,7 @@
     {
       "run": 10,
       "ok": true,
-      "seconds": 6.9,
+      "seconds": 8.5,
       "links": {
         "paired": 1,
         "afterFirstRestart": 2,
@@ -131,7 +131,7 @@
     {
       "run": 11,
       "ok": true,
-      "seconds": 7.2,
+      "seconds": 7.9,
       "links": {
         "paired": 1,
         "afterFirstRestart": 2,
@@ -142,7 +142,7 @@
     {
       "run": 12,
       "ok": true,
-      "seconds": 6.9,
+      "seconds": 7.3,
       "links": {
         "paired": 1,
         "afterFirstRestart": 2,
@@ -153,7 +153,7 @@
     {
       "run": 13,
       "ok": true,
-      "seconds": 6.4,
+      "seconds": 7.7,
       "links": {
         "paired": 1,
         "afterFirstRestart": 2,
@@ -164,7 +164,7 @@
     {
       "run": 14,
       "ok": true,
-      "seconds": 6.9,
+      "seconds": 7.3,
       "links": {
         "paired": 1,
         "afterFirstRestart": 2,
@@ -175,7 +175,7 @@
     {
       "run": 15,
       "ok": true,
-      "seconds": 6.3,
+      "seconds": 7.5,
       "links": {
         "paired": 1,
         "afterFirstRestart": 2,
@@ -186,7 +186,7 @@
     {
       "run": 16,
       "ok": true,
-      "seconds": 6.7,
+      "seconds": 7.2,
       "links": {
         "paired": 1,
         "afterFirstRestart": 2,
@@ -197,7 +197,7 @@
     {
       "run": 17,
       "ok": true,
-      "seconds": 6.7,
+      "seconds": 7.4,
       "links": {
         "paired": 1,
         "afterFirstRestart": 2,
@@ -208,7 +208,7 @@
     {
       "run": 18,
       "ok": true,
-      "seconds": 7,
+      "seconds": 7.1,
       "links": {
         "paired": 1,
         "afterFirstRestart": 2,
@@ -219,7 +219,7 @@
     {
       "run": 19,
       "ok": true,
-      "seconds": 6.9,
+      "seconds": 7.4,
       "links": {
         "paired": 1,
         "afterFirstRestart": 2,
@@ -230,7 +230,7 @@
     {
       "run": 20,
       "ok": true,
-      "seconds": 7.2,
+      "seconds": 7.4,
       "links": {
         "paired": 1,
         "afterFirstRestart": 2,

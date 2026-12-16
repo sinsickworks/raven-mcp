@@ -316,3 +316,57 @@ test('nothing a client sends ends the node: a call that is not an object drops o
     await server.close();
   }
 });
+
+test('a client counts the node proof only when it is a string; an answer it cannot read ends the call, not the process', { timeout: 20_000 }, async () => {
+  const store = newHome();
+  const token = store.token();
+  const sockets = new Set();
+  const heard = [];
+  let respond = null;
+  // A listener that knows the token, so it can say anything a node could and more.
+  const fake = net.createServer(socket => {
+    sockets.add(socket);
+    const said = [];
+    heard.push(said);
+    let buffer = '';
+    socket.setEncoding('utf8');
+    socket.on('data', chunk => {
+      buffer += chunk;
+      let index;
+      while ((index = buffer.indexOf('\n')) >= 0) {
+        said.push(JSON.parse(buffer.slice(0, index)));
+        buffer = buffer.slice(index + 1);
+        const reply = respond(said);
+        if (reply !== undefined) socket.write(`${JSON.stringify(reply)}\n`);
+      }
+    });
+    socket.on('error', () => {});
+  });
+  await new Promise(resolve => fake.listen(controlPath(store.home), resolve));
+  const theirs = randomId(32);
+  const rightFor = said => proofWith(token, 'server', said[0].nonce, theirs);
+  try {
+    const wraps = [right => [right], () => ({ toString: 1 }), () => ({}), () => 5, () => true, () => null];
+    for (const wrap of wraps) {
+      respond = said => (said.length === 1 ? { nonce: theirs, proof: wrap(rightFor(said)) } : undefined);
+      await assert.rejects(connectControl(store.home, 'agent', { handshakeMs: 2000 }), error => error.code === 'unverified-node');
+      const said = heard.at(-1);
+      assert.equal(said.length, 1, 'the client sent nothing after its nonce');
+      assert.deepEqual(Object.keys(said[0]), ['nonce']);
+    }
+
+    // After the handshake: an error whose message cannot be turned into text.
+    respond = said => [
+      { nonce: theirs, proof: rightFor(said) },
+      { ok: true, role: 'admin' },
+      { id: said.at(-1).id, error: { code: 'failed', message: { toString: 1 } } }
+    ][said.length - 1];
+    const control = await connectControl(store.home, 'admin', { handshakeMs: 2000 });
+    const call = control.call('status');
+    await assert.rejects(Promise.race([call, deadline(3000).then(() => { throw new Error('the call never ended'); })]), error => error.code === 'closed');
+    assert.ok(control.closed);
+  } finally {
+    for (const socket of sockets) socket.destroy();
+    await new Promise(resolve => fake.close(resolve));
+  }
+});

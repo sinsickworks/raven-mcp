@@ -226,9 +226,11 @@ export async function connectControl(home, role, { handshakeMs = HANDSHAKE_MS } 
     }
     const waiter = pending.get(message?.id);
     if (!waiter) return;
-    pending.delete(message.id);
+    // Read the answer before letting go of the call: if reading throws, the
+    // call is still pending and fails with the connection instead of hanging.
     if (message.error) waiter.reject(new ControlError(message.error.code, message.error.message));
     else waiter.resolve(message.result);
+    pending.delete(message.id);
   };
   lines(socket, line => {
     try {

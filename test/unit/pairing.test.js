@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
-import { encodeCode, replyMac } from '../../src/codes.js';
+import { decodeCode, encodeCode, replyMac } from '../../src/codes.js';
 import { createIdentity, publicOf, randomId } from '../../src/identity.js';
 import { RavenNode } from '../../src/node.js';
 import { Store } from '../../src/store.js';
@@ -75,4 +75,38 @@ test('a reply to an invite this node no longer has says why and what to do', asy
     assert.match(error.message, /Run "raven invite" again/);
     return true;
   });
+});
+
+test('a different node cannot take the label of a forgotten peer whose changes are kept; that peer itself can pair again', async () => {
+  const store = new Store(path.join(dir, 'seoul'));
+  store.init({ label: 'seoul' });
+  const oldBusan = createIdentity('busan');
+  const old = publicOf(oldBusan);
+  const fresh = createIdentity('busan');
+  // busan#1 came from the old busan, which this node has since forgotten: peers.json is empty.
+  store.appendChange({ id: 'busan#1', dir: 'in', peer: old.id, seq: 1, kind: 'task', text: 'Synthetic task from the old busan.', refs: [], at: Date.now(), received: Date.now() });
+  const keeper = await new RavenNode(store.home, { faults: new Set() }).start();
+  try {
+    const refused = error => {
+      assert.match(error.message, /keeps changes from a different node that was also called "busan" and was forgotten/);
+      assert.match(error.message, /The other node needs another label/);
+      for (const hidden of [old.id, publicOf(fresh).id, store.home, dir]) assert.ok(!error.message.includes(hidden), 'the refusal names no ID or path');
+      return true;
+    };
+    // As the node that accepts an invite...
+    await assert.rejects(keeper.accept(invite(fresh, publicOf(fresh))), refused);
+    // ...and as the node that made the invite and gets the reply.
+    const open = decodeCode((await keeper.invite()).code).payload;
+    const reply = { v: 1, k: 'reply', n: open.n, node: publicOf(fresh), desc: desc('answer'), at: Date.now() };
+    reply.mac = replyMac(open.secret, reply);
+    await assert.rejects(keeper.accept(encodeCode(fresh, reply)), refused);
+    assert.deepEqual([...keeper.peers.keys()], []);
+    assert.equal(keeper.evidence.filter(event => event.kind === 'paired').length, 0);
+
+    // The forgotten node itself is not refused by this rule; it gets as far as
+    // answering, which fails only because the test offer cannot be answered.
+    await assert.rejects(keeper.accept(invite(oldBusan, old)), /Could not answer this invite/);
+  } finally {
+    await keeper.stop();
+  }
 });

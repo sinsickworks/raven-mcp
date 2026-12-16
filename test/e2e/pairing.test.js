@@ -1,10 +1,12 @@
 // Pairing that was interrupted, pairing again while connected, and forgetting
 // a peer, with real node processes and the raven CLI. Synthetic text only.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
+import { publicOf } from '../../src/identity.js';
 import { connectControl } from '../../src/ipc.js';
+import { Store } from '../../src/store.js';
 import { settle, testCluster, unread, untilUnread } from '../helpers/e2e.js';
 
 let cluster;
@@ -110,4 +112,41 @@ test('forget: codes and changes from the peer are refused or hidden, nothing is 
   assert.equal(await unread(seoul), 2, 'busan#1 and busan#2 are unread again');
   assert.deepEqual(JSON.parse((await seoul.cli(['delivery', '--json'])).stdout).deliveries.map(d => [d.id, d.verdict]), [['seoul#1', 'arrived-awaiting-read']]);
   assert.equal(evidence(seoul).filter(event => event.kind === 'unpaired').length, 1);
+});
+
+test('a different node with the label of a forgotten peer is refused, and a change that reuses a kept ID gets no receipt', async () => {
+  const forgot = await seoul.cli(['forget', 'busan']);
+  assert.equal(forgot.code, 0, forgot.stderr);
+  assert.match(forgot.stdout, /a different node called "busan" cannot pair with it/);
+
+  // The other machine was set up again: a new node, also called busan.
+  const other = testCluster('pairing-other');
+  try {
+    const stranger = await other.node('busan');
+    const invite = JSON.parse((await seoul.cli(['invite', '--json'])).stdout).code;
+    const reply = await stranger.cli(['accept', '--json'], { input: invite });
+    assert.equal(reply.code, 0, reply.stderr);
+    const refused = await seoul.cli(['accept', '--wait', '0'], { input: JSON.parse(reply.stdout).code });
+    assert.equal(refused.code, 3);
+    assert.match(refused.stderr, /also called "busan" and was forgotten/);
+    assert.deepEqual(await names(seoul), []);
+
+    // Had it been paired anyway (written into peers.json by hand here), its
+    // busan#1 is not taken for the stored busan#1: rejected, and no receipt.
+    await seoul.stop();
+    const stored = JSON.parse(read(seoul, 'peers.json')).peers;
+    const strangerKey = publicOf(new Store(stranger.home).load().identity);
+    writeFileSync(path.join(seoul.home, 'peers.json'), JSON.stringify({ peers: [...stored, { ...strangerKey, pairedAt: new Date().toISOString() }] }));
+    await seoul.start();
+    await cluster.reconnect(stranger, seoul);
+    const sent = await agentCall(stranger, 'send', { to: 'seoul', kind: 'task', text: 'Synthetic task from the new busan.' });
+    assert.equal(sent.id, 'busan#1');
+    await settle(() => evidence(seoul).some(event => event.kind === 'frame-rejected' && event.peer === strangerKey.id && event.reason === 'change-id-taken'), 'seoul to reject the new busan#1');
+    assert.ok(!evidence(seoul).some(event => event.kind === 'arrived' && event.peer === strangerKey.id), 'no arrival was recorded for it');
+    assert.equal(await unread(seoul), 0);
+    const [delivery] = (await agentCall(stranger, 'delivery', { id: 'busan#1' })).deliveries;
+    assert.equal(delivery.verdict, 'awaiting-arrival');
+  } finally {
+    await other.close();
+  }
 });

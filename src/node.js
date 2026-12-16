@@ -310,11 +310,25 @@ export class RavenNode extends EventEmitter {
     for (const peer of this.peers.values()) {
       if (peer.label === node.label) throw new CodeError(`A different peer is already called "${node.label}".`);
     }
+    if (this.#labelTaken(node.label, node.id)) {
+      throw new CodeError(`This node keeps changes from a different node that was also called "${node.label}" and was forgotten. `
+        + 'Change IDs carry the sender\'s label, so the new node\'s changes would be taken for those. '
+        + 'The other node needs another label: it has to be set up again with "raven init --label <name>" in a new home.');
+    }
     const peer = { id: node.id, label: node.label, sign: node.sign, seal: node.seal, pairedAt: new Date(this.now()).toISOString() };
     this.peers.set(peer.id, peer);
     this.store.savePeers([...this.peers.values()]);
     this.#record('paired', { peer: peer.id });
     return peer;
+  }
+
+  /** Whether changes received from another node, now forgotten, use this label in their IDs. */
+  #labelTaken(label, id) {
+    const prefix = `${label}#`;
+    for (const change of this.changes.values()) {
+      if (change.dir === 'in' && change.peer !== id && change.id.startsWith(prefix)) return true;
+    }
+    return false;
   }
 
   #removePeer(peer) {
@@ -604,7 +618,11 @@ export class RavenNode extends EventEmitter {
     if (typeof kind !== 'string' || !KIND.test(kind)) throw new FrameError('bad-kind');
     if (typeof text !== 'string' || !text.length || text.length > MAX_TEXT) throw new FrameError('bad-text');
     const references = ids(refs, MAX_REFS);
-    if (this.changes.has(id)) {
+    const stored = this.changes.get(id);
+    if (stored) {
+      // A duplicate only if this peer sent it before. The same ID stored for
+      // another node, or for one of ours, is not this change: no receipt for it.
+      if (stored.dir !== 'in' || stored.peer !== peer.id) throw new FrameError('change-id-taken');
       const event = this.#record('arrived', { change: id, peer: peer.id, link: link.gen, dup: true });
       this.#receipt(peer, id, { stage: 'arrived', link: link.gen, dup: true, at: event.at, ref: event.n });
       return;

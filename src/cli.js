@@ -30,7 +30,9 @@ Pair two nodes (both running; codes go over a channel you trust):
   raven accept [reply code]     back on the first machine: paired
   raven peers                   peers, link state and safety numbers
   raven forget <peer>           unpair; its records stay on this node and
-                                come back if you pair with it again
+                                come back if you pair with it again. Once it
+                                has sent changes here, a different node with
+                                its label cannot pair with this one
 
 Reconnect without a relay:
   raven connect <peer>          prints an offer code; the peer accepts it and
@@ -244,6 +246,7 @@ const commands = {
     if (values.json) return json(result);
     print(`Forgot ${result.peer}: this node no longer accepts codes or connections from it, and its changes are hidden from agents and reports.`);
     print(`Nothing was deleted from the logs. Pair with ${result.peer} again ("raven invite") to bring its records back.`);
+    print(`If ${result.peer} sent changes to this node, a different node called "${result.peer}" cannot pair with it: change IDs carry the label. That node needs another label.`);
     return EXIT.pass;
   },
 

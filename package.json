@@ -30,6 +30,7 @@
     "README.md",
     "QUICKSTART.ko.md",
     "TECHNICAL.ko.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "scripts": {

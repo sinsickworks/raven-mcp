@@ -1,5 +1,6 @@
 import { judge } from './judge.js'
 const panel = document.querySelector('#compare')
+if(location.hash==='#compare') document.querySelector('#lang').hash=location.hash
 const toggle = document.querySelector('#toggle')
 const result = document.querySelector('#result')
 const id='seoul#2'
@@ -22,5 +23,7 @@ async function compare(){
  calculate()
  toggle.addEventListener('change',calculate)
  panel.hidden=false
+ // Fragment navigation may have finished while the async comparison was hidden.
+ if(location.hash==='#compare') panel.scrollIntoView({block:'start'})
 }
 compare().catch(()=>{ panel.hidden=true })

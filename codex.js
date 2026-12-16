@@ -1,4 +1,5 @@
 const ko = document.documentElement.lang === 'ko'
+if(location.hash==='#fixture') document.querySelector('#lang').hash=location.hash
 const t = (en,kr) => ko ? kr : en
 const notes = [
   t('The server rejected the request. The agent has read the task.', '서버가 요청을 거부했습니다. 에이전트가 과제를 읽은 상태입니다.'),

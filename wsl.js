@@ -1,4 +1,5 @@
 const options=[...document.querySelectorAll('.pick button')]
+if(location.hash==='#replay') document.querySelector('#lang').hash=location.hash
 const counts=document.querySelectorAll('.answers strong')
 const mode=document.querySelector('#mode')
 const caption=document.querySelector('#interpret')

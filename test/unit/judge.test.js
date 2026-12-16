@@ -1,10 +1,33 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { formatDelivery, formatReport, formatWhy } from '../../src/format.js';
-import { judge, whyNotApplied } from '../../src/judge.js';
-import { BUSAN, scenario } from '../helpers/view.js';
+import { before, judge, whyNotApplied } from '../../src/judge.js';
+import { BUSAN, SEOUL, scenario } from '../helpers/view.js';
 
 const one = (s, id = 'seoul#1', now) => judge(s.view(now), { id }).deliveries[0];
+
+/** A view from a fixed list of facts: `n` is the local order, `ref` the peer's own. */
+function facts(list) {
+  const changes = new Map([['seoul#1', { id: 'seoul#1', dir: 'out', peer: BUSAN, seq: 1, kind: 'task', text: 'synthetic', refs: [], at: 1 }]]);
+  const evidence = [
+    { n: 1, at: 1, kind: 'queued', change: 'seoul#1', peer: BUSAN, session: 1 },
+    { n: 2, at: 2, kind: 'sent', change: 'seoul#1', peer: BUSAN, link: 1 },
+    ...list.map((fact, i) => ({ n: i + 3, at: i + 3, peer: BUSAN, ...fact }))
+  ];
+  return {
+    self: { id: SEOUL, label: 'seoul' },
+    peers: new Map([[BUSAN, { id: BUSAN, label: 'busan' }]]),
+    changes,
+    evidence,
+    links: new Map([[BUSAN, { gen: 1, state: 'open' }]]),
+    now: 10_000
+  };
+}
+const receipt = (stage, fields) => ({ kind: 'receipt', change: 'seoul#1', stage, session: null, dup: false, reason: null, via: 'sync', link: null, ...fields });
+const verdictOf = view => {
+  const d = judge(view, { id: 'seoul#1' }).deliveries[0];
+  return `${d.status}/${d.verdict}`;
+};
 
 test('applied once, or skipped with a reason, passes', () => {
   const s = scenario().send(1).arrived(1).session(1, 'start').session(1, 'inbox').read(1, 1).applied(1, 1).send(2).arrived(2).read(2, 1).skipped(2, 1, 'superseded');
@@ -119,4 +142,64 @@ test('why_not_applied narrows to one peer and lists both directions', () => {
   assert.match(text, /^Why not applied · seoul → busan · all changes · link 1 connected/);
   assert.match(text, /FAIL · 1 fail · 1 pass · 0 pending$/);
   assert.match(formatReport(judge(s.view())), /^raven · sent by seoul/);
+});
+
+test('a peer\'s facts are ordered by its own log, even when its clock steps back', () => {
+  const steppedBack = later => facts([
+    receipt('arrived', { link: 1, peerAt: 1000, ref: 1 }),
+    { kind: 'peer-session', session: 1, event: 'start', peerAt: 1100, ref: 2 },
+    { kind: 'peer-checkpoint', session: 1, unread: ['seoul#1'], unhandled: [], peerAt: 5000, ref: 3 },
+    { kind: 'peer-session', session: 2, event: 'start', peerAt: later, ref: 5 },
+    receipt('read', { session: 2, peerAt: later + 10, ref: 6 }),
+    { kind: 'peer-session', session: 2, event: 'inbox', peerAt: later + 10, ref: 7 }
+  ]);
+  assert.equal(verdictOf(steppedBack(6000)), 'pending/read-awaiting-outcome');
+  assert.equal(verdictOf(steppedBack(3000)), 'pending/read-awaiting-outcome', 'read after the checkpoint in busan\'s log');
+
+  // The cause, too: busan's log says the change arrived after its last inbox read.
+  const late = facts([
+    { kind: 'peer-session', session: 3, event: 'inbox', peerAt: 5000, ref: 2 },
+    receipt('arrived', { link: 1, peerAt: 4000, ref: 3 }),
+    { kind: 'peer-checkpoint', session: 3, unread: ['seoul#1'], unhandled: [], peerAt: 5100, ref: 4 }
+  ]);
+  assert.deepEqual(judge(late, { id: 'seoul#1' }).deliveries[0].cause, { code: 'arrived-after-last-read', session: 3 });
+  late.evidence.find(event => event.stage === 'arrived').peerAt = null;
+  assert.deepEqual(judge(late, { id: 'seoul#1' }).deliveries[0].cause, { code: 'arrived-after-last-read', session: 3 }, 'the log orders it without a time');
+});
+
+test('facts with the same timestamp are ordered by the peer\'s log, not by the order a sync replays them', () => {
+  // A sync replays sessions, then receipts, then checkpoints: the local order is not the peer's.
+  const readAfterCheckpoint = facts([
+    { kind: 'peer-session', session: 2, event: 'inbox', peerAt: 5000, ref: 7 },
+    receipt('arrived', { link: 1, peerAt: 5000, ref: 1 }),
+    receipt('read', { session: 2, peerAt: 5000, ref: 6 }),
+    { kind: 'peer-checkpoint', session: 1, unread: ['seoul#1'], unhandled: [], peerAt: 5000, ref: 3 }
+  ]);
+  assert.equal(verdictOf(readAfterCheckpoint), 'pending/read-awaiting-outcome');
+  const unhandledAfterRead = facts([
+    receipt('arrived', { link: 1, peerAt: 5000, ref: 1 }),
+    { kind: 'peer-checkpoint', session: 1, unread: [], unhandled: ['seoul#1'], peerAt: 5000, ref: 4 },
+    receipt('read', { session: 1, peerAt: 5000, ref: 3 })
+  ]);
+  assert.equal(verdictOf(unhandledAfterRead), 'fail/read-not-handled');
+  assert.equal(before({ peer: BUSAN, ref: 2, peerAt: 5000, n: 9 }, { peer: BUSAN, ref: 3, peerAt: 5000, n: 1 }), true);
+  assert.equal(before({ peer: BUSAN, ref: 3, peerAt: 1000, n: 1 }, { peer: BUSAN, ref: 2, peerAt: 9000, n: 9 }), false);
+});
+
+test('without a ref on both facts, or across peers, the peer\'s clock and then the local order decide as before', () => {
+  assert.equal(before({ peerAt: 1000, n: 5 }, { peerAt: 2000, n: 1 }), true);
+  assert.equal(before({ peerAt: 2000, n: 1 }, { peerAt: 1000, n: 5 }), false);
+  assert.equal(before({ peerAt: 1000, n: 1 }, { peerAt: 1000, n: 2 }), true);
+  assert.equal(before({ n: 1 }, { peerAt: 1000, n: 2 }), false, 'a fact without a time sorts last');
+  assert.equal(before({ peer: BUSAN, ref: 9, peerAt: 1000, n: 2 }, { peer: BUSAN, peerAt: 2000, n: 1 }), true, 'one ref is not enough');
+  assert.equal(before({ peer: 'x'.repeat(20), ref: 9, peerAt: 1000, n: 2 }, { peer: BUSAN, ref: 1, peerAt: 2000, n: 1 }), true, 'refs of different peers');
+
+  const noRefs = later => facts([
+    receipt('arrived', { link: 1, peerAt: 1000 }),
+    { kind: 'peer-session', session: 1, event: 'start', peerAt: 1100 },
+    { kind: 'peer-checkpoint', session: 1, unread: ['seoul#1'], unhandled: [], peerAt: 5000 },
+    receipt('read', { session: 2, peerAt: later })
+  ]);
+  assert.equal(verdictOf(noRefs(6000)), 'pending/read-awaiting-outcome');
+  assert.equal(verdictOf(noRefs(3000)), 'fail/unread-at-checkpoint');
 });

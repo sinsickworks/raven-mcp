@@ -23,9 +23,16 @@ const push = (map, key, value) => {
   else map.set(key, [value]);
 };
 
-/** Peer-reported events are ordered by the peer's clock; local order breaks ties. */
+/**
+ * Two facts from the same peer are ordered by `ref`, their number in that
+ * peer's own evidence log, which is exact. Only when one of them has no ref
+ * does the peer's clock decide, with the local order breaking ties: a clock
+ * can step back, and a sync replays facts grouped by kind.
+ */
+const byRef = (a, b) => a.peer !== undefined && a.peer === b.peer && Number.isInteger(a.ref) && Number.isInteger(b.ref);
 const when = event => [event.peerAt ?? Number.MAX_SAFE_INTEGER, event.n];
 export const before = (a, b) => {
+  if (byRef(a, b) && a.ref !== b.ref) return a.ref < b.ref;
   const [x1, x2] = when(a);
   const [y1, y2] = when(b);
   return x1 !== y1 ? x1 < y1 : x2 < y2;
@@ -42,7 +49,9 @@ function causeForUnread(checkpoint, arrival, sessions) {
     return { code: 'inbox-never-read', session: checkpoint.session };
   }
   const last = latest(inThisSession);
-  if (arrival?.peerAt && before(last, arrival)) return { code: 'arrived-after-last-read', session: checkpoint.session };
+  // Name this cause only when the two can be ordered: by the peer's log, or at least by its clock.
+  const orderable = arrival && (byRef(last, arrival) || arrival.peerAt);
+  if (orderable && before(last, arrival)) return { code: 'arrived-after-last-read', session: checkpoint.session };
   return null;
 }
 

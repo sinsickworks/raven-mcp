@@ -47,23 +47,52 @@ function readBody(req, limit) {
   });
 }
 
-/** observe(boxId, blob) lets tests check what a relay operator could see. */
-export function createRelay({ ttlMs = 120_000, maxBlob = 16 * 1024, maxPerBox = 32, maxBoxes = 10_000, maxWaitS = 25, observe = null } = {}) {
+/**
+ * maxBytes bounds the blob bytes kept in all boxes together; past it, and past
+ * maxBoxes, posts get 503. observe(boxId, blob) lets tests check what a relay
+ * operator could see.
+ */
+export function createRelay({
+  ttlMs = 120_000,
+  maxBlob = 16 * 1024,
+  maxPerBox = 32,
+  maxBoxes = 10_000,
+  maxBytes = 64 * 1024 * 1024,
+  maxWaitS = 25,
+  observe = null
+} = {}) {
   const boxes = new Map();
   const waiters = new Map();
+  let stored = 0;
+  // No blob expires before this time, so a sweep before it would find nothing.
+  let nextExpiry = Infinity;
 
-  const fresh = id => {
-    const now = Date.now();
-    const box = (boxes.get(id) ?? []).filter(item => now - item.at < ttlMs);
+  const fresh = (id, now = Date.now()) => {
+    const box = [];
+    for (const item of boxes.get(id) ?? []) {
+      if (now - item.at < ttlMs) box.push(item);
+      else stored -= item.size;
+    }
     if (box.length) boxes.set(id, box);
     else boxes.delete(id);
     return box;
   };
 
+  // Boxes nobody polls must still give back their slots and bytes.
+  const sweep = () => {
+    const now = Date.now();
+    if (now < nextExpiry) return;
+    nextExpiry = Infinity;
+    for (const id of [...boxes.keys()]) {
+      for (const item of fresh(id, now)) nextExpiry = Math.min(nextExpiry, item.at + ttlMs);
+    }
+  };
+
   const take = id => {
-    const blobs = fresh(id).map(item => item.blob);
+    const box = fresh(id);
     boxes.delete(id);
-    return blobs;
+    for (const item of box) stored -= item.size;
+    return box.map(item => item.blob);
   };
 
   const server = http.createServer(async (req, res) => {
@@ -77,11 +106,18 @@ export function createRelay({ ttlMs = 120_000, maxBlob = 16 * 1024, maxPerBox = 
       if (req.method === 'POST') {
         const body = JSON.parse(await readBody(req, maxBlob + 64));
         if (typeof body?.blob !== 'string' || !body.blob.length || body.blob.length > maxBlob) return reply(res, 400, { error: 'bad-blob' });
-        if (!boxes.has(id) && boxes.size >= maxBoxes) return reply(res, 503, { error: 'full' });
+        const size = Buffer.byteLength(body.blob);
+        const full = () => (!boxes.has(id) && boxes.size >= maxBoxes) || stored + size > maxBytes;
+        if (full()) sweep();
+        if (full()) return reply(res, 503, { error: 'full' });
         const box = fresh(id);
         observe?.(id, body.blob);
-        box.push({ blob: body.blob, at: Date.now() });
-        boxes.set(id, box.slice(-maxPerBox));
+        const at = Date.now();
+        box.push({ blob: body.blob, at, size });
+        stored += size;
+        nextExpiry = Math.min(nextExpiry, at + ttlMs);
+        while (box.length > maxPerBox) stored -= box.shift().size;
+        boxes.set(id, box);
         for (const wake of waiters.get(id) ?? []) wake();
         return reply(res, 202, { queued: true });
       }
@@ -122,6 +158,13 @@ export function createRelay({ ttlMs = 120_000, maxBlob = 16 * 1024, maxPerBox = 
     }
   });
   server.headersTimeout = 10_000;
+  let sweeper = null;
+  server.on('listening', () => {
+    clearInterval(sweeper);
+    sweeper = setInterval(sweep, Math.min(Math.max(ttlMs, 1000), 60_000));
+    sweeper.unref();
+  });
+  server.on('close', () => clearInterval(sweeper));
   return server;
 }
 

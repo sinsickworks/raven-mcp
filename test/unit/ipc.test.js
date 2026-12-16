@@ -18,6 +18,8 @@ const dirs = [];
 after(() => dirs.forEach(dir => rmSync(dir, { recursive: true, force: true })));
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+// A deadline that does not keep the test process alive after the test is done.
+const deadline = ms => new Promise(resolve => setTimeout(resolve, ms).unref());
 const proofWith = (token, ...parts) => createHmac('sha256', Buffer.from(token)).update(['raven control v1', ...parts].join('|')).digest('base64url');
 
 function newHome() {
@@ -71,9 +73,9 @@ function raw(store) {
         else if (ended) resolve(null);
         else waiting.push(resolve);
       }),
-      sleep(ms).then(() => { throw new Error('no answer from the node'); })
+      deadline(ms).then(() => { throw new Error('no answer from the node'); })
     ]),
-    closed: (ms = 5000) => Promise.race([closed.then(() => true), sleep(ms).then(() => false)]),
+    closed: (ms = 5000) => Promise.race([closed.then(() => true), deadline(ms).then(() => false)]),
     destroy: () => socket.destroy()
   };
 }

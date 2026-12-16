@@ -161,7 +161,8 @@ test('the sweep timer neither keeps a process alive nor outlives a closed relay'
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ blob: 'x' })
     });
     await res.text();
-    if (process.argv[2] === 'close') {
+    // With -e, the first argument after the script is process.argv[1].
+    if (process.argv[1] === 'close') {
       await new Promise(resolve => relay.close(resolve));
     } else {
       // Still listening, with its timer running: nothing may keep the process alive.

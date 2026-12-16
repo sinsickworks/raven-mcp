@@ -46,17 +46,23 @@ test('the local control connection needs the token from the home', async () => {
     const admin = await connectControl(home, 'admin');
     assert.deepEqual(await admin.call('ping', { x: 1 }), { role: 'admin', method: 'ping', echo: 1 });
     admin.close();
+    const agent = await connectControl(home, 'agent');
+    assert.equal(agent.info.role, 'agent');
+    assert.deepEqual(await agent.call('ping', { x: 2 }), { role: 'agent', method: 'ping', echo: 2 });
+    agent.close();
     const wrong = new Store(path.join(temp(), 'other'));
     wrong.init({ label: 'other' });
-    // Same pipe, different token: refused.
-    const forged = await import('node:net').then(net => new Promise(resolve => {
-      const socket = net.connect(controlPath(home));
-      socket.setEncoding('utf8');
-      socket.on('data', data => { resolve(data); socket.destroy(); });
-      socket.write(`${JSON.stringify({ role: 'admin', token: wrong.token() })}\n`);
-    }));
-    assert.match(forged, /unauthorized/);
-    assert.deepEqual(opened, ['admin']);
+    // Same pipe, a token sent in the clear: refused, whichever token it is.
+    for (const token of [wrong.token(), store.token()]) {
+      const forged = await import('node:net').then(net => new Promise(resolve => {
+        const socket = net.connect(controlPath(home));
+        socket.setEncoding('utf8');
+        socket.on('data', data => { resolve(data); socket.destroy(); });
+        socket.write(`${JSON.stringify({ role: 'admin', token })}\n`);
+      }));
+      assert.match(forged, /unauthorized/);
+    }
+    assert.deepEqual(opened, ['admin', 'agent']);
     await assert.rejects(serveControl(home, store.token(), { open() {}, call() {}, close() {} }), /already running/);
   } finally {
     await server.close();

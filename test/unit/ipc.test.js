@@ -1,0 +1,214 @@
+// The local control connection: the node and its client each prove that they
+// know the token in the node's home, and the token never crosses the
+// connection. Its name can be predicted, so a fake may be listening there.
+import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import net from 'node:net';
+import path from 'node:path';
+import { after, test } from 'node:test';
+import { randomId } from '../../src/identity.js';
+import { connectControl, controlPath, serveControl } from '../../src/ipc.js';
+import { scanForLeaks } from '../../src/privacy.js';
+import { Store } from '../../src/store.js';
+
+const ROOT = path.resolve(import.meta.dirname, '..', '..', 'test-results');
+const dirs = [];
+after(() => dirs.forEach(dir => rmSync(dir, { recursive: true, force: true })));
+
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const proofWith = (token, ...parts) => createHmac('sha256', Buffer.from(token)).update(['raven control v1', ...parts].join('|')).digest('base64url');
+
+function newHome() {
+  mkdirSync(ROOT, { recursive: true });
+  const dir = mkdtempSync(path.join(ROOT, 'ipc-'));
+  dirs.push(dir);
+  const store = new Store(path.join(dir, 'node'));
+  store.init({ label: 'seoul' });
+  return store;
+}
+
+/** The node's side, recording what was opened and called. */
+async function serve(store, options) {
+  const seen = { opened: [], called: [] };
+  const server = await serveControl(store.home, store.token(), {
+    open: role => { seen.opened.push(role); return { role, hello: { role } }; },
+    call: async (context, method) => { seen.called.push(method); return { role: context.role, method }; },
+    close: () => {}
+  }, options);
+  return { server, seen };
+}
+
+/** A client that writes the wire format by hand. next() is null once the connection is closed. */
+function raw(store) {
+  const socket = net.connect(controlPath(store.home));
+  const received = [];
+  const waiting = [];
+  let buffer = '';
+  let ended = false;
+  socket.setEncoding('utf8');
+  socket.on('data', chunk => {
+    buffer += chunk;
+    let index;
+    while ((index = buffer.indexOf('\n')) >= 0) {
+      received.push(JSON.parse(buffer.slice(0, index)));
+      buffer = buffer.slice(index + 1);
+    }
+    while (waiting.length && received.length) waiting.shift()(received.shift());
+  });
+  const closed = new Promise(resolve => socket.on('close', () => {
+    ended = true;
+    while (waiting.length) waiting.shift()(null);
+    resolve();
+  }));
+  socket.on('error', () => {});
+  return {
+    send: value => socket.write(`${JSON.stringify(value)}\n`),
+    next: (ms = 5000) => Promise.race([
+      new Promise(resolve => {
+        if (received.length) resolve(received.shift());
+        else if (ended) resolve(null);
+        else waiting.push(resolve);
+      }),
+      sleep(ms).then(() => { throw new Error('no answer from the node'); })
+    ]),
+    closed: (ms = 5000) => Promise.race([closed.then(() => true), sleep(ms).then(() => false)]),
+    destroy: () => socket.destroy()
+  };
+}
+
+test('a fake listener that does not know the token is refused and never sees the token', { timeout: 20_000 }, async () => {
+  const store = newHome();
+  const token = store.token();
+  const received = [];
+  const sockets = new Set();
+  let answer;
+  const fake = net.createServer(socket => {
+    sockets.add(socket);
+    socket.setEncoding('utf8');
+    socket.on('data', chunk => {
+      received.push(chunk);
+      socket.write(answer());
+    });
+    socket.on('error', () => {});
+  });
+  await new Promise(resolve => fake.listen(controlPath(store.home), resolve));
+  try {
+    const answers = {
+      'a made-up proof': () => `${JSON.stringify({ nonce: randomId(32), proof: randomId(32) })}\n`,
+      'a node of 0.1.0': () => `${JSON.stringify({ ok: false, error: 'unauthorized' })}\n`,
+      'not JSON': () => 'hello\n'
+    };
+    for (const [name, make] of Object.entries(answers)) {
+      answer = make;
+      for (const role of ['admin', 'agent']) {
+        await assert.rejects(connectControl(store.home, role), error => {
+          assert.equal(error.code, 'unverified-node', `${name}, ${role}`);
+          assert.match(error.message, /could not prove that it is this Raven node/);
+          assert.match(error.message, /different home/);
+          assert.deepEqual(scanForLeaks(error.message, [token, store.home]), []);
+          return true;
+        });
+      }
+    }
+    await sleep(100);
+    const lines = received.join('').trim().split('\n').map(line => JSON.parse(line));
+    assert.equal(lines.length, 6, 'one line per connection');
+    for (const line of lines) assert.deepEqual(Object.keys(line), ['nonce']);
+    assert.equal(new Set(lines.map(line => line.nonce)).size, 6, 'a fresh nonce for every connection');
+    assert.ok(!received.join('').includes(token), 'the token reached the fake listener');
+  } finally {
+    for (const socket of sockets) socket.destroy();
+    await new Promise(resolve => fake.close(resolve));
+  }
+});
+
+test('a client with the wrong token is refused and cannot call anything', { timeout: 20_000 }, async () => {
+  const store = newHome();
+  const { server, seen } = await serve(store);
+  try {
+    const mine = randomId(32);
+    const wrong = raw(store);
+    wrong.send({ nonce: mine });
+    const challenge = await wrong.next();
+    assert.match(challenge.nonce, /^[A-Za-z0-9_-]{43}$/);
+    assert.equal(challenge.proof, proofWith(store.token(), 'server', mine, challenge.nonce), 'the node proves itself first');
+    wrong.send({ role: 'admin', proof: proofWith(randomId(32), 'client', 'admin', mine, challenge.nonce) });
+    wrong.send({ id: 1, method: 'peers', params: {} });
+    assert.deepEqual(await wrong.next(), { ok: false, error: 'unauthorized' });
+    assert.equal(await wrong.next(), null, 'no answer to the call');
+    assert.ok(await wrong.closed());
+
+    // A call in place of the nonce, or in place of the proof, and a proof made for another role.
+    const early = raw(store);
+    early.send({ id: 1, method: 'peers', params: {} });
+    assert.deepEqual(await early.next(), { ok: false, error: 'unauthorized' });
+    const skipped = raw(store);
+    skipped.send({ nonce: randomId(32) });
+    await skipped.next();
+    skipped.send({ id: 1, method: 'peers', params: {} });
+    assert.deepEqual(await skipped.next(), { ok: false, error: 'unauthorized' });
+    const other = raw(store);
+    const nonce = randomId(32);
+    other.send({ nonce });
+    const theirs = (await other.next()).nonce;
+    other.send({ role: 'admin', proof: proofWith(store.token(), 'client', 'agent', nonce, theirs) });
+    assert.deepEqual(await other.next(), { ok: false, error: 'unauthorized' });
+    // The token itself, as 0.1.0 clients sent it.
+    const old = raw(store);
+    old.send({ role: 'admin', token: store.token() });
+    assert.deepEqual(await old.next(), { ok: false, error: 'unauthorized' });
+    for (const client of [early, skipped, other, old]) assert.ok(await client.closed());
+
+    assert.deepEqual(seen, { opened: [], called: [] });
+  } finally {
+    await server.close();
+  }
+});
+
+test('a connection that does not finish the handshake in time is dropped', { timeout: 20_000 }, async () => {
+  const store = newHome();
+  const { server, seen } = await serve(store, { handshakeMs: 200 });
+  try {
+    const started = Date.now();
+    const silent = raw(store);
+    const halfway = raw(store);
+    halfway.send({ nonce: randomId(32) });
+    assert.ok((await halfway.next()).proof);
+    assert.deepEqual(await Promise.all([silent.closed(), halfway.closed()]), [true, true]);
+    assert.ok(Date.now() - started >= 150, 'not before the timeout');
+
+    const admin = await connectControl(store.home, 'admin');
+    await sleep(400);
+    assert.deepEqual(await admin.call('ping'), { role: 'admin', method: 'ping' }, 'a finished handshake keeps its connection');
+    admin.close();
+    assert.deepEqual(seen.opened, ['admin']);
+  } finally {
+    await server.close();
+  }
+});
+
+test('a recorded client proof does not open another connection', { timeout: 20_000 }, async () => {
+  const store = newHome();
+  const { server, seen } = await serve(store);
+  try {
+    const mine = randomId(32);
+    const first = raw(store);
+    first.send({ nonce: mine });
+    const one = await first.next();
+    const recorded = { role: 'admin', proof: proofWith(store.token(), 'client', 'admin', mine, one.nonce) };
+    first.send(recorded);
+    assert.deepEqual(await first.next(), { ok: true, role: 'admin' });
+
+    const replay = raw(store);
+    replay.send({ nonce: mine });
+    const two = await replay.next();
+    assert.notEqual(two.nonce, one.nonce, 'the node picks a fresh nonce for every connection');
+    replay.send(recorded);
+    assert.deepEqual(await replay.next(), { ok: false, error: 'unauthorized' });
+    assert.deepEqual(seen.opened, ['admin']);
+    first.destroy();
+  } finally {
+    await server.close();
+  }
+});

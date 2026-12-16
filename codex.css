@@ -1,0 +1,45 @@
+article tr:nth-child(3) td{background:none;color:inherit}
+article tr:nth-child(2) td{background:#fbe5d8;color:#962c14}
+article tr:nth-child(4) td:last-child{color:#126541}
+article :is(th,td):first-child{padding-left:9px}
+article ol{padding-left:24px}
+article li{margin:6px 0}
+article h1{text-wrap:balance;font-size:clamp(42px,5.85vw,64px)}
+.fixture{border:1px solid #c7c3b7;border-radius:11px;background:#fffdf7;padding:23px 25px;margin:28px 0;scroll-margin-top:18px}
+.casecap,.pick,.packet,.answers{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.casecap{font:500 13px/1.5 var(--mono);color:var(--soft)}
+.casecap b{font:650 18px/1.4 var(--body);color:var(--ink)}
+.pick{margin:16px 0 20px;background:#ebe8de;border-radius:8px;gap:2px;padding:4px}
+.pick button{flex:1;line-height:1.35;padding:8px 5px;min-height:42px;align-self:stretch;font-weight:610;font-size:15px;border-radius:6px}
+.pick [aria-pressed=true]{color:white;background:#202622}
+.pick button:hover:not([aria-pressed=true]){background:#dcd9cf}
+.packet{font:14px/1.55 var(--mono);letter-spacing:0;padding:11px 0;border-block:1px dashed #b5b2a7;flex-wrap:wrap}
+#flag{color:#5d5f55}
+.answers{margin:19px 0;gap:0}
+.answers div{display:grid;gap:4px;flex:1}
+.answers div+div{padding-left:22px;border-left:1px solid var(--edge)}
+.answers small{font:520 15px/1.5 var(--body);color:var(--soft)}
+.answers strong{font:690 clamp(27px,5vw,43px)/1.14 var(--display);letter-spacing:-.055em}
+#http{color:#b42f11}
+#judge{color:#945305}
+.fixture .answers .pass{color:#006347!important}
+#interpret{margin:0;padding-top:14px;border-top:1px solid #ddd9cd;font-size:16px;line-height:1.5;min-height:62px}
+.fixture .saved{font-size:13px;line-height:1.5;color:#616258;margin:8px 0 0}
+.fixturelog{margin:18px 0 26px;border-block:1px solid var(--edge)}
+.fixturelog summary{font-size:16px;font-weight:650;padding:15px 0}
+.fixturelog summary::after{content:'+';font:24px var(--mono)}
+.fixturelog[open] summary::after{content:'−'}
+.digest{font:12px/1.5 var(--mono);word-break:break-all;color:var(--soft)}
+.downloads{font-size:16px}
+@media(max-width:580px){
+  article h1{font-size:39px}
+  .fixture{padding:16px 14px}
+  .pick button{font-size:13px;padding-inline:3px}
+  .packet{font-size:12px;gap:4px}
+  .answers div+div{padding-left:13px}
+  .casecap b{font-size:16px}
+  .answers small{font-size:13px}
+  #interpret{font-size:15px;min-height:85px}
+  article :is(th,td):first-child{padding-left:4px}
+}
+@media(max-width:360px){.answers strong{font-size:24px}.casecap>span{font-size:11px}}

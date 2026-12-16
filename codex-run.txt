@@ -1,0 +1,15 @@
+Client 1 seoul discovered all 9 tools
+Client 2 busan discovered all 9 tools
+Task seoul#1 / sent arrived read applied
+1 1 0 0 PENDING arrived-awaiting-read
+Client 3 busan discovered all 9 tools
+1 1 0 0 FAIL unread-at-checkpoint
+Cause: session-not-reading
+Client 4 busan discovered all 9 tools
+1 1 1 0 PENDING read-awaiting-outcome
+HTTP without the header: 422
+1 1 1 0 PENDING read-awaiting-outcome
+HTTP with the header: 204
+1 1 1 0 PENDING read-awaiting-outcome
+1 1 1 1 PASS applied
+One WebRTC link. One task. No resend. No model turn.

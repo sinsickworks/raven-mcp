@@ -9,6 +9,7 @@ let pos = mode === 0 ? 2 : 0;
 const messages = {
  en:{
   article:'Why one checkpoint changes the verdict',
+  codex:'Test a handoff with the Codex app server',
   watch:'Watch both cases in 23 seconds',
   recap:'The first request reaches Busan, but session 2 skips its inbox and calls checkpoint. Session 3 reads the request and reports handling it. In the second case, a missing receipt prompts a retry on reconnect. The receiving node discards the duplicate. The agent reads one item.',
   star:'Star on GitHub', kicker:'AGENT MESSAGE REPLAY',
@@ -42,6 +43,7 @@ const messages = {
  },
  ko:{
   article:'확인 기록 한 줄이 판정을 바꾸는 이유',
+  codex:'Codex 앱 서버로 요청 전달 테스트하기',
   watch:'23초 영상으로 두 사례 보기',
   recap:'첫 번째 요청은 부산 노드에 도착했지만 세션 2가 받은편지함을 열지 않고 checkpoint를 호출합니다. 세션 3에서 요청을 읽고 처리를 보고합니다. 두 번째 사례에서는 영수증이 오지 않아 재연결 후 같은 메시지를 다시 보냅니다. 부산 노드가 중복을 걸러 에이전트는 한 건만 읽습니다.',
   star:'GitHub 스타',kicker:'에이전트 메시지 재생',
@@ -94,6 +96,7 @@ function render(animate=true){
  const t=messages[lang];
  document.documentElement.lang=lang;
  $('#article').href=lang==='ko'?'./handoff.ko.html':'./handoff.html';
+ $('#codex').href=lang==='ko'?'./codex.ko.html':'./codex.html';
  if($('#clip').lang!==lang){
   $('#clip').lang=lang;
   $('#clip').src='./raven-'+lang+'.mp4';

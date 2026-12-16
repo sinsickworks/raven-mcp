@@ -88,9 +88,9 @@ h2{font:700 31px/1.15 var(--display);letter-spacing:-.054em}
 @media(prefers-reduced-motion:no-preference){.print{animation:feed .3s ease-out}}
 .inspect{border-top:1px solid var(--edge);border-bottom:1px solid var(--edge)}
 #film{border-top:1px solid var(--edge)}
-#article{border-top:1px solid var(--edge);display:flex;align-items:center;justify-content:space-between;gap:18px;padding:21px 0;font-weight:600}
-#article span+span{font-size:22px;line-height:1.4}
-#article:hover{color:var(--brick)}
+#article,#codex{border-top:1px solid var(--edge);display:flex;align-items:center;justify-content:space-between;gap:18px;padding:19px 0;font-weight:600}
+#article span+span,#codex span+span{font-size:22px;line-height:1.4}
+#article:hover,#codex:hover{color:var(--brick)}
 .movie{display:flex;align-items:center;gap:5%;padding:0 0 25px}
 .movie video{display:block;width:min(45%,470px);height:auto;background:#eae8df;border-radius:10px}
 #recap{font-size:16px;max-width:470px;line-height:1.7}

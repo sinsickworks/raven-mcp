@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One WebRTC message, three receiving sessions | Raven MCP</title>
+<meta name="description" content="See how four Codex app-server clients handled a single Raven MCP message. Compare the HTTP response with what the agent reported.">
+<link rel="canonical" href="https://sinsickworks.github.io/raven-mcp/codex.html">
+<link rel="alternate" hreflang="ko" href="https://sinsickworks.github.io/raven-mcp/codex.ko.html">
+<link rel="alternate" hreflang="en" href="https://sinsickworks.github.io/raven-mcp/codex.html">
+<meta property="og:title" content="One WebRTC message, three receiving sessions">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://sinsickworks.github.io/raven-mcp/codex.html">
+<meta property="og:description" content="See how four Codex app-server clients handled a single Raven MCP message. Compare the HTTP response with what the agent reported.">
+<meta property="og:image" content="https://sinsickworks.github.io/raven-mcp/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="./raven.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./note.css">
+<link rel="stylesheet" href="./codex.css">
+</head>
+<body><div class="page">
+<header><a href="./?lang=en" class="brand"><img src="./raven.svg" width="49" height="38" alt="">Raven<span>MCP</span></a>
+<nav><a id="lang" lang="ko" href="./codex.ko.html">한국어</a><a class="gh" href="https://github.com/sinsickworks/raven-mcp">GitHub ↗</a></nav></header>
+<main><article>
+<div class="eyebrow"><b></b> FIELD NOTE &nbsp; / &nbsp; 02</div><h1>One WebRTC message, three receiving sessions</h1><div class="by">CODEX CLI 0.178.0 &nbsp; / &nbsp; <a href="./codex-demo.mjs">Read the script ↗</a></div><p>A task sat in an inbox on an open WebRTC link. The receiving agent checked that inbox in session 1 and again in session 3. What happened in between?</p>
+<p>We used the <a href="https://github.com/openai/codex/blob/rust-v0.178.0/codex-rs/app-server/README.md">Codex app server</a> to drive both ends of <a href="https://github.com/sinsickworks/raven-mcp">Raven MCP</a>. A script chose every tool call. We wanted the same mistake every time, so we sent no prompt to a model.</p>
+<h2>What changed at the checkpoint?</h2>
+<p>On one Windows PC, we paired two local Raven processes. A sender named <strong>seoul</strong> stayed up. On <strong>busan</strong>, three successive Codex clients each started with a fresh temporary home. All four clients discovered the same nine tools over stdio.</p>
+<p>The first receiving session checked an empty inbox and closed. Seoul sent one task, <code>seoul#1</code>. It asked the receiver to put <code>X-Api-Version: 2</code> on a test request.</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Evidence at the sender</th>
+<th>Verdict</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>The node stored the task between sessions.</td>
+<td>Pending</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Session 2 called <code>checkpoint</code> without reading it.</td>
+<td>Fail</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Session 3 opened <code>inbox</code> and found the original ID.</td>
+<td>Pending</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Session 3 reported <code>apply</code> after an HTTP check.</td>
+<td>Pass</td>
+</tr>
+</tbody></table>
+<p>Steps 1 and 2 both showed one arrival and zero reads. The verdict changed when the receiver declared its work finished with the task still unread.</p>
+<p>The sender asked <code>why_not_applied</code> and got <code>session-not-reading</code>. Both the message ID and the WebRTC link stayed the same. We never resent the request.</p>
+<h2>The receipt and the HTTP test</h2>
+<p>How can we tell if the header actually reached the server? The <strong>test script</strong> sent two requests to a local HTTP endpoint. Raven separately tracked the agent&#39;s report.</p>
+<section class="fixture" id="fixture" aria-labelledby="tryhead"><div class="casecap"><b id="tryhead">Compare the recorded checks</b><span>SEOUL#1</span></div><div class="pick" role="group" aria-label="Select a step"><button type="button" aria-pressed="true">No header</button><button type="button" aria-pressed="false">With header</button><button type="button" aria-pressed="false">After apply</button></div><div id="checks" aria-live="polite" aria-atomic="true"><div class="packet"><span>GET /fixture</span><span id="flag">No version header</span></div><div class="answers"><div><small>HTTP response</small><strong id="http">422</strong></div><div><small>Raven verdict</small><strong id="judge">PENDING</strong></div></div><p id="interpret">The server rejected the request. The agent has read the task.</p></div><p class="saved">Recorded results. Switching steps sends no requests.</p></section>
+<p>The first request omitted the header and received 422. The second included it and received 204. We checked both responses before calling <code>apply</code>. In a real project, this check belongs in a test for your own client.</p>
+<h2>Reproduce the run</h2>
+<p>We used Node.js 24.22.2 and Codex CLI 0.178.0 on Windows. The driver uses the <a href="https://github.com/openai/codex/blob/rust-v0.178.0/codex-rs/app-server-protocol/schema/json/v2/McpServerToolCallParams.json">tool call schema for that version</a>. It creates temporary homes, starts two nodes and listens on a loopback HTTP port. The Codex instances use an empty workspace and a local test endpoint for the model provider. The script never starts a model turn.</p>
+<ol>
+<li>Check out the tested source and install its dependencies.</li>
+<li>Review <a href="./codex-demo.mjs">codex-demo.mjs</a> and save it next to <code>package.json</code>.</li>
+<li>Run <code>node codex-demo.mjs</code>. If the script cannot find the CLI, set <code>RAVEN_CODEX_BIN</code> to the full path of the installed Codex executable.</li>
+</ol>
+<pre><code class="language-sh">git clone https://github.com/sinsickworks/raven-mcp.git
+cd raven-mcp
+git checkout --detach a0b5f08
+npm ci
+</code></pre>
+<p class="downloads"><a download href="./codex-demo.mjs">Download the test driver</a> · <a href="./codex-run.txt">Read the console output</a></p><p class="digest">SHA-256 &nbsp; 0faa0fad7d9623d1b3ed00e580ba429add99d104bff740e0f881c3ff9065463c</p><details class="fixturelog"><summary>Console output from this run</summary><pre><code>Client 1 seoul discovered all 9 tools
+Client 2 busan discovered all 9 tools
+Task seoul#1 / sent arrived read applied
+1 1 0 0 PENDING arrived-awaiting-read
+Client 3 busan discovered all 9 tools
+1 1 0 0 FAIL unread-at-checkpoint
+Cause: session-not-reading
+Client 4 busan discovered all 9 tools
+1 1 1 0 PENDING read-awaiting-outcome
+HTTP without the header: 422
+1 1 1 0 PENDING read-awaiting-outcome
+HTTP with the header: 204
+1 1 1 0 PENDING read-awaiting-outcome
+1 1 1 1 PASS applied
+One WebRTC link. One task. No resend. No model turn.</code></pre></details>
+<p class="byline">We tested the MCP interface on a single computer. How a live model chooses tools and how the connection behaves across networks are separate questions.</p>
+<p><a href="./?lang=en">Replay the original two cases</a> · <a href="./handoff.html#compare">Inspect the checkpoint logic</a></p>
+</article></main>
+<footer><a href="./?lang=en">← Back to the replay</a><a href="https://github.com/sinsickworks/raven-mcp">GitHub ↗</a></footer></div><script type="module" src="./codex.js"></script></body>
+</html>

@@ -1,0 +1,90 @@
+// The node's home directory. Change bodies and evidence live in separate
+// append-only files: evidence never holds message text, keys or addresses.
+//
+//   identity.json   private keys (never leaves the machine)
+//   config.json     relay URL and STUN servers, set by a person
+//   peers.json      paired peers and their pinned public keys
+//   state.json      counters (change sequence, session and link generations)
+//   control.token   secret for local control connections
+//   changes.jsonl   change bodies, sent and received
+//   evidence.jsonl  what happened to each change, without bodies
+
+import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createIdentity, randomId } from './identity.js';
+
+export function defaultHome() {
+  return process.env.RAVEN_HOME ? path.resolve(process.env.RAVEN_HOME) : path.join(os.homedir(), '.raven');
+}
+
+function writeJson(file, value, secret = false) {
+  const temp = `${file}.${process.pid}.tmp`;
+  writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`, { mode: secret ? 0o600 : 0o644 });
+  renameSync(temp, file);
+  if (secret && process.platform !== 'win32') chmodSync(file, 0o600);
+}
+
+function readJson(file, fallback) {
+  if (!existsSync(file)) return fallback;
+  return JSON.parse(readFileSync(file, 'utf8'));
+}
+
+function readLines(file) {
+  if (!existsSync(file)) return [];
+  const out = [];
+  for (const line of readFileSync(file, 'utf8').split('\n')) {
+    if (!line.trim()) continue;
+    try {
+      out.push(JSON.parse(line));
+    } catch {
+      // A torn last line after a crash: skip it.
+    }
+  }
+  return out;
+}
+
+export class Store {
+  constructor(home) {
+    this.home = path.resolve(home);
+    this.file = name => path.join(this.home, name);
+  }
+
+  exists() {
+    return existsSync(this.file('identity.json'));
+  }
+
+  init({ label, relay = null, stun = [] }) {
+    if (this.exists()) throw new Error(`A Raven node already exists in ${this.home}.`);
+    mkdirSync(this.home, { recursive: true, mode: 0o700 });
+    const identity = createIdentity(label);
+    writeJson(this.file('identity.json'), identity, true);
+    writeFileSync(this.file('control.token'), `${randomId(32)}\n`, { mode: 0o600 });
+    writeJson(this.file('config.json'), { relay, stun });
+    writeJson(this.file('peers.json'), { peers: [] });
+    writeJson(this.file('state.json'), { seq: 0, sessionGen: 0, linkGen: {} });
+    return identity;
+  }
+
+  load() {
+    if (!this.exists()) throw new Error(`No Raven node in ${this.home}. Run "raven init --label <name>" first.`);
+    return {
+      identity: readJson(this.file('identity.json')),
+      config: readJson(this.file('config.json'), { relay: null, stun: [] }),
+      peers: readJson(this.file('peers.json'), { peers: [] }).peers,
+      state: readJson(this.file('state.json'), { seq: 0, sessionGen: 0, linkGen: {} }),
+      changes: readLines(this.file('changes.jsonl')),
+      evidence: readLines(this.file('evidence.jsonl'))
+    };
+  }
+
+  token() {
+    return readFileSync(this.file('control.token'), 'utf8').trim();
+  }
+
+  saveConfig(config) { writeJson(this.file('config.json'), config); }
+  savePeers(peers) { writeJson(this.file('peers.json'), { peers }); }
+  saveState(state) { writeJson(this.file('state.json'), state); }
+  appendChange(change) { appendFileSync(this.file('changes.jsonl'), `${JSON.stringify(change)}\n`); }
+  appendEvidence(event) { appendFileSync(this.file('evidence.jsonl'), `${JSON.stringify(event)}\n`); }
+}

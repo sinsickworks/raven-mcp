@@ -1,0 +1,242 @@
+{
+  "schema": "raven.repeat/1",
+  "date": "2026-12-16",
+  "environment": {
+    "platform": "win32 10.0.26300 x64",
+    "node": "v24.22.2",
+    "raven": "0.1.0",
+    "nodeDatachannel": "0.33.7",
+    "mcpSdk": "2.5.0"
+  },
+  "scenario": "scripts/demo.js: pair; session-restart bug and fix; lost receipt, resend, duplicate skipped",
+  "runs": 20,
+  "asExpected": 20,
+  "deviations": 0,
+  "seconds": {
+    "min": 6.3,
+    "median": 6.9,
+    "max": 7.3
+  },
+  "results": [
+    {
+      "run": 1,
+      "ok": true,
+      "seconds": 6.5,
+      "links": {
+        "paired": 1,
+        "afterFirstRestart": 2,
+        "afterSecondRestart": 3
+      },
+      "deviations": []
+    },
+    {
+      "run": 2,
+      "ok": true,
+      "seconds": 7,
+      "links": {
+        "paired": 1,
+        "afterFirstRestart": 2,
+        "afterSecondRestart": 3
+      },
+      "deviations": []
+    },
+    {
+      "run": 3,
+      "ok": true,
+      "seconds": 6.7,
+      "links": {
+        "paired": 1,
+        "afterFirstRestart": 2,
+        "afterSecondRestart": 3
+      },
+      "deviations": []
+    },
+    {
+      "run": 4,
+      "ok": true,
+      "seconds": 6.8,
+      "links": {
+        "paired": 1,
+        "afterFirstRestart": 2,
+        "afterSecondRestart": 3
+      },
+      "deviations": []
+    },
+    {
+      "run": 5,
+      "ok": true,
+      "seconds": 6.5,
+      "links": {
+        "paired": 1,
+        "afterFirstRestart": 2,
+        "afterSecondRestart": 3
+      },
+      "deviations": []
+    },
+    {
+      "run": 6,
+      "ok": true,
+      "seconds": 7,
+      "links": {
+        "paired": 1,
+        "afterFirstRestart": 2,
+        "afterSecondRestart": 3
+      },
+      "deviations": []
+    },
+    {
+      "run": 7,
+      "ok": true,
+      "seconds": 6.9,
+      "links": {
+        "paired": 1,
+        "afterFirstRestart": 2,
+        "afterSecondRestart": 3
+      },
+      "deviations": []
+    },
+    {
+      "run": 8,
+      "ok": true,
+      "seconds": 6.8,
+      "links": {
+        "paired": 1,
+        "afterFirstRestart": 2,
+        "afterSecondRestart": 3
+      },
+      "deviations": []
+    },
+    {
+      "run": 9,
+      "ok": true,
+      "seconds": 7.3,
+      "links": {
+        "paired": 1,
+        "afterFirstRestart": 2,
+        "afterSecondRestart": 3
+      },
+      "deviations": []
+    },
+    {
+      "run": 10,
+      "ok": true,
+      "seconds": 6.9,
+      "links": {
+        "paired": 1,
+        "afterFirstRestart": 2,
+        "afterSecondRestart": 3
+      },
+      "deviations": []
+    },
+    {
+      "run": 11,
+      "ok": true,
+      "seconds": 7.2,
+      "links": {
+        "paired": 1,
+        "afterFirstRestart": 2,
+        "afterSecondRestart": 3
+      },
+      "deviations": []
+    },
+    {
+      "run": 12,
+      "ok": true,
+      "seconds": 6.9,
+      "links": {
+        "paired": 1,
+        "afterFirstRestart": 2,
+        "afterSecondRestart": 3
+      },
+      "deviations": []
+    },
+    {
+      "run": 13,
+      "ok": true,
+      "seconds": 6.4,
+      "links": {
+        "paired": 1,
+        "afterFirstRestart": 2,
+        "afterSecondRestart": 3
+      },
+      "deviations": []
+    },
+    {
+      "run": 14,
+      "ok": true,
+      "seconds": 6.9,
+      "links": {
+        "paired": 1,
+        "afterFirstRestart": 2,
+        "afterSecondRestart": 3
+      },
+      "deviations": []
+    },
+    {
+      "run": 15,
+      "ok": true,
+      "seconds": 6.3,
+      "links": {
+        "paired": 1,
+        "afterFirstRestart": 2,
+        "afterSecondRestart": 3
+      },
+      "deviations": []
+    },
+    {
+      "run": 16,
+      "ok": true,
+      "seconds": 6.7,
+      "links": {
+        "paired": 1,
+        "afterFirstRestart": 2,
+        "afterSecondRestart": 3
+      },
+      "deviations": []
+    },
+    {
+      "run": 17,
+      "ok": true,
+      "seconds": 6.7,
+      "links": {
+        "paired": 1,
+        "afterFirstRestart": 2,
+        "afterSecondRestart": 3
+      },
+      "deviations": []
+    },
+    {
+      "run": 18,
+      "ok": true,
+      "seconds": 7,
+      "links": {
+        "paired": 1,
+        "afterFirstRestart": 2,
+        "afterSecondRestart": 3
+      },
+      "deviations": []
+    },
+    {
+      "run": 19,
+      "ok": true,
+      "seconds": 6.9,
+      "links": {
+        "paired": 1,
+        "afterFirstRestart": 2,
+        "afterSecondRestart": 3
+      },
+      "deviations": []
+    },
+    {
+      "run": 20,
+      "ok": true,
+      "seconds": 7.2,
+      "links": {
+        "paired": 1,
+        "afterFirstRestart": 2,
+        "afterSecondRestart": 3
+      },
+      "deviations": []
+    }
+  ]
+}

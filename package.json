@@ -1,0 +1,50 @@
+{
+  "name": "raven-mcp",
+  "version": "0.1.0",
+  "description": "Machine-to-machine messages between AI agents over WebRTC, with proof each one was applied, not just received.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "mcp",
+    "webrtc",
+    "agents",
+    "agent-to-agent",
+    "p2p",
+    "messaging"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "raven": "./bin/raven.js"
+  },
+  "exports": {
+    ".": "./src/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "examples/",
+    "README.md",
+    "QUICKSTART.ko.md",
+    "TECHNICAL.ko.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test \"test/unit/*.test.js\"",
+    "test:e2e": "node --test --test-concurrency=1 \"test/e2e/*.test.js\"",
+    "test:all": "npm test && npm run test:e2e",
+    "demo": "node scripts/demo.js",
+    "repeat": "node scripts/repeat.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.5.0",
+    "node-datachannel": "0.33.7",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.5.0"
+  }
+}

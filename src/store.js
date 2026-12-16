@@ -9,7 +9,7 @@
 //   changes.jsonl   change bodies, sent and received
 //   evidence.jsonl  what happened to each change, without bodies
 
-import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createIdentity, randomId } from './identity.js';
@@ -18,10 +18,44 @@ export function defaultHome() {
   return process.env.RAVEN_HOME ? path.resolve(process.env.RAVEN_HOME) : path.join(os.homedir(), '.raven');
 }
 
+// On Windows, replacing a file fails now and then for a few milliseconds
+// while another process (a virus scanner, an indexer) still holds the old or
+// the new file. Those errors are worth a short wait; any other is not.
+const BUSY = new Set(['EPERM', 'EACCES', 'EBUSY']);
+const RETRY_WAITS = [5, 10, 20, 40, 80, 160, 200, 200, 200]; // ms: 10 tries, 915 ms of waiting at most
+const pause = new Int32Array(new SharedArrayBuffer(4));
+// The callers are synchronous, so the wait has to be too.
+const waitSync = ms => Atomics.wait(pause, 0, 0, ms);
+
+/**
+ * Renames temp over file. On Windows a busy file is tried again for up to
+ * about a second. If the rename fails for good, temp is removed so it is not
+ * left in the home, and the rename's own error is thrown.
+ * rename, wait and platform are there for tests.
+ */
+export function replaceFile(temp, file, { rename = renameSync, wait = waitSync, platform = process.platform } = {}) {
+  for (let tries = 0; ; tries += 1) {
+    try {
+      rename(temp, file);
+      return;
+    } catch (error) {
+      if (platform !== 'win32' || !BUSY.has(error.code) || tries >= RETRY_WAITS.length) {
+        try {
+          rmSync(temp, { force: true });
+        } catch {
+          // The original error matters more than a temp file that could not be removed.
+        }
+        throw error;
+      }
+      wait(RETRY_WAITS[tries]);
+    }
+  }
+}
+
 function writeJson(file, value, secret = false) {
   const temp = `${file}.${process.pid}.tmp`;
   writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`, { mode: secret ? 0o600 : 0o644 });
-  renameSync(temp, file);
+  replaceFile(temp, file);
   if (secret && process.platform !== 'win32') chmodSync(file, 0o600);
 }
 

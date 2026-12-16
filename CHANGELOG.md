@@ -11,6 +11,7 @@
 - Changes queued during an outage could stay queued after the link came back. This happened when the receiving node held a large backlog of unread changes and many agent checkpoints. The sync sent on the new link went over the 64 KB frame limit, and the error stopped the link from resending anything. Sync and checkpoint frames now always fit. A checkpoint lists at most 2,000 changes, oldest first; the rest stay pending. One failing step no longer stops the others.
 - After a large sync, the resend stopped at the first message that the data channel queued, and the remaining changes waited for the next link. It now continues.
 - Every `raven` command and the MCP adapter hung when something accepted the connection on the node's control name and never answered. They now give up after 5 seconds with the error `not-answering`, which says that nothing secret was sent.
+- On Windows, a `raven` command, an agent's tool call or the start of an agent session could fail at random, for example with "The tool failed unexpectedly. Nothing was sent." The node saves its state files by writing a new copy and renaming it over the old file. Windows refuses that rename for a few milliseconds while another program, such as a virus scanner or an indexer, still has one of the files open. In one measurement this happened about once in ten thousand saves. The node now tries the rename again for up to about a second. If the file is still busy after that, the error is reported as before, and the new copy is removed instead of being left in the node's home.
 
 ### Security
 

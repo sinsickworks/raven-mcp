@@ -1,0 +1,24 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:03.700
+Delivered. Still unread.
+
+00:00:03.700 --> 00:00:07.600
+Session 2 skipped the inbox.
+The task is unread at its checkpoint.
+
+00:00:07.600 --> 00:00:11.600
+Session 3 reads the request
+and reports handling it.
+
+00:00:11.600 --> 00:00:15.400
+Now the receipt is missing.
+The sender can’t tell if the task arrived.
+
+00:00:15.400 --> 00:00:19.000
+Two sends. One read.
+The receiver discards the duplicate.
+
+00:00:19.000 --> 00:00:23.000
+Replay both cases in your browser.
+sinsickworks.github.io/raven-mcp

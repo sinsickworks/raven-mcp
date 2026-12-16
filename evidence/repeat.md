@@ -4,29 +4,29 @@
 
 Scenario: scripts/demo.js: pair; session-restart bug and fix; lost receipt, resend, duplicate skipped. Each run starts two fresh node processes with their own homes, a local relay and MCP agents.
 
-**20 of 20 runs as expected, 0 deviations.** Time per run: 7.1-8.5 s (median 7.5 s).
+**20 of 20 runs as expected, 0 deviations.** Time per run: 7.3-12.4 s (median 7.9 s).
 
 | run | result | seconds | links (paired, restart 1, restart 2) |
 | --- | --- | --- | --- |
-| 1 | as expected | 7.4 | 1, 2, 3 |
-| 2 | as expected | 7.6 | 1, 2, 3 |
-| 3 | as expected | 7.3 | 1, 2, 3 |
-| 4 | as expected | 8.4 | 1, 2, 3 |
-| 5 | as expected | 7.6 | 1, 2, 3 |
-| 6 | as expected | 7.5 | 1, 2, 3 |
-| 7 | as expected | 7.4 | 1, 2, 3 |
-| 8 | as expected | 7.6 | 1, 2, 3 |
-| 9 | as expected | 7.6 | 1, 2, 3 |
-| 10 | as expected | 8.5 | 1, 2, 3 |
-| 11 | as expected | 7.9 | 1, 2, 3 |
-| 12 | as expected | 7.3 | 1, 2, 3 |
-| 13 | as expected | 7.7 | 1, 2, 3 |
-| 14 | as expected | 7.3 | 1, 2, 3 |
-| 15 | as expected | 7.5 | 1, 2, 3 |
-| 16 | as expected | 7.2 | 1, 2, 3 |
-| 17 | as expected | 7.4 | 1, 2, 3 |
-| 18 | as expected | 7.1 | 1, 2, 3 |
-| 19 | as expected | 7.4 | 1, 2, 3 |
-| 20 | as expected | 7.4 | 1, 2, 3 |
+| 1 | as expected | 12.4 | 1, 2, 3 |
+| 2 | as expected | 7.8 | 1, 2, 3 |
+| 3 | as expected | 7.6 | 1, 2, 3 |
+| 4 | as expected | 7.4 | 1, 2, 3 |
+| 5 | as expected | 7.8 | 1, 2, 3 |
+| 6 | as expected | 8.4 | 1, 2, 3 |
+| 7 | as expected | 8.1 | 1, 2, 3 |
+| 8 | as expected | 7.7 | 1, 2, 3 |
+| 9 | as expected | 7.9 | 1, 2, 3 |
+| 10 | as expected | 8.3 | 1, 2, 3 |
+| 11 | as expected | 7.3 | 1, 2, 3 |
+| 12 | as expected | 7.8 | 1, 2, 3 |
+| 13 | as expected | 7.9 | 1, 2, 3 |
+| 14 | as expected | 7.4 | 1, 2, 3 |
+| 15 | as expected | 7.7 | 1, 2, 3 |
+| 16 | as expected | 7.9 | 1, 2, 3 |
+| 17 | as expected | 7.8 | 1, 2, 3 |
+| 18 | as expected | 8.1 | 1, 2, 3 |
+| 19 | as expected | 8.4 | 1, 2, 3 |
+| 20 | as expected | 8.5 | 1, 2, 3 |
 
 Expected in every run: seoul#2 fails as unread at busan's checkpoint with the cause "session 2 never read its inbox (read in session 1)", then passes after the fix; seoul#3 is pending with no arrival receipt, then passes with one arrival, one duplicate skipped and one apply.

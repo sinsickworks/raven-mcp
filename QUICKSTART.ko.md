@@ -2,19 +2,28 @@
 
 Raven은 서로 다른 기계의 AI 에이전트가 변경을 직접 주고받게 합니다. 보낸 변경마다 상대가 **받았는지**뿐 아니라 **반영했는지**까지 증거로 남깁니다. 연결은 두 기계 사이의 WebRTC 데이터 채널(DTLS 암호화)이고, 내용은 서버를 지나지 않습니다.
 
-현재 0.1.0 실험 버전이며 아직 배포하지 않았습니다. 한 기계에서 노드 프로세스 두 개로 검증했고, 서로 다른 기계·네트워크 사이에서는 아직 확인하지 않았습니다.
+현재 0.1.1 실험 버전이며 npm에는 배포하지 않았습니다. 한 기계에서 노드 프로세스 두 개로 Windows 11과 Linux(WSL2의 Ubuntu 24.04)에서 검증했습니다. 서로 다른 기계·네트워크 사이, 실제 LLM 에이전트 클라이언트, macOS에서는 아직 확인하지 않았습니다. 바뀐 점은 [CHANGELOG.md](CHANGELOG.md)에 있습니다.
 
 ## 1. 준비
 
-- Node.js 22 이상과 npm. Node 24에서 검증했습니다.
+- Node.js 22 이상과 npm. Node 22와 24에서 검증했습니다.
 - WebRTC는 `node-datachannel`(libdatachannel)의 미리 빌드된 바이너리를 씁니다. Windows x64·arm64, macOS x64·arm64, Linux x64·arm64(glibc·musl)를 지원합니다.
 
-```sh
-cd raven-mcp
-npm install
-```
+이 프로젝트는 npm에 올리지 않았습니다. npm에 있는 `raven-mcp` 패키지는 이름만 같은 다른 프로젝트라서, `npx raven-mcp`나 `npm install raven-mcp`로는 이 프로젝트가 설치되지 않습니다.
 
-배포 전에는 아래 `raven` 대신 `node bin/raven.js`로 실행합니다.
+- **데모와 개발:** 저장소를 받은 폴더에서 설치합니다. 아래 `raven` 대신 `node bin/raven.js`로 실행합니다.
+
+  ```sh
+  cd raven-mcp
+  npm install
+  ```
+
+- **다른 프로젝트에서 쓰기:** GitHub에서 설치하고 `npx raven`으로 실행합니다.
+
+  ```sh
+  npm install github:sinsickworks/raven-mcp
+  npx raven --version
+  ```
 
 ## 2. 데모(한 기계, 약 6초)
 
@@ -57,6 +66,16 @@ raven up
 4. 양쪽에서 `raven peers`가 보여 주는 **안전 번호**(숫자 열 자리)를 전화나 대면으로 비교합니다. 다르면 누군가 코드를 바꿔치기한 것입니다.
 
 코드에는 그 기계의 네트워크 주소가 들어 있습니다. 공개된 곳에 올리지 마세요. 코드는 화면에만 출력되고 디스크에 저장되지 않습니다. 코드를 인자 대신 붙여 넣기로 받기 때문에 셸 기록에도 남지 않습니다.
+
+**다시 짝짓기와 짝 해제**
+
+- 짝짓기가 중간에 끊겼다면 `raven invite`부터 다시 합니다. 예를 들어 `seoul` 노드가 회신 코드를 받기 전에 다시 시작된 경우입니다. 이미 짝인 노드와 다시 짝을 지으면 새 연결 시도로 처리합니다.
+- `raven forget busan`은 이 노드에서만 짝을 풉니다.
+  - `busan`이 보내는 코드는 거부합니다.
+  - `busan`과 주고받은 변경은 에이전트와 판정에서 숨깁니다.
+  - 기록은 지우지 않습니다. 같은 노드와 다시 짝을 지으면 돌아옵니다.
+  - 상대 노드는 짝을 그대로 두고 계속 다시 연결하려 합니다. 상대 쪽에서도 `raven forget`을 실행해야 합니다.
+- 변경 ID에는 보낸 노드의 라벨이 들어갑니다. 그래서 짝을 푼 상대가 변경을 보낸 적이 있으면, 라벨이 같은 다른 노드는 이 노드와 짝을 지을 수 없습니다. 새로 만드는 노드에는 다른 라벨을 줍니다.
 
 **에이전트 연결(MCP)**
 
@@ -112,5 +131,10 @@ raven why busan [--since last_link]  # 한 상대에 대해 반영되지 않은 
 | `Not connected to busan yet` | 두 노드가 모두 `raven up` 상태인지, 서로 닿는 네트워크인지, 다른 네트워크라면 STUN을 설정했는지 확인합니다. Windows에서 처음 실행할 때 방화벽 허용 창이 뜨면, 다른 기계에서 들어오는 연결을 받을 수 있도록 허용해야 합니다. |
 | `The Raven node is not running` | 그 폴더의 노드를 `raven up`으로 실행합니다. |
 | `This code has expired` | 초대는 30분, 재연결 제안은 10분 동안 유효합니다. 새 코드를 받습니다. |
-| `already paired` / 이름 충돌 | 두 노드의 라벨이 같거나 이미 짝입니다. 한쪽 라벨을 바꿔 새로 만듭니다. |
+| 이름 충돌(`also called`, `A different peer is already called`) | 두 노드의 라벨이 같거나, 다른 짝이 이미 그 라벨을 씁니다. 한쪽을 다른 라벨로 새로 만듭니다. 이미 짝인 노드와 다시 짝을 짓는 것은 허용됩니다. |
+| `This reply does not answer an invite that this node still has open` | 초대가 이미 쓰였거나, 만료됐거나, 초대한 노드가 그사이 다시 시작됐습니다. `raven invite`부터 다시 합니다. 상대가 이미 짝으로 기록했어도 다시 짝을 지을 수 있습니다. |
+| `keeps changes from a different node that was also called` | 짝을 푼 노드가 같은 라벨로 보낸 변경이 이 노드에 남아 있습니다. 새 노드는 다른 라벨로, 새 폴더에 다시 만들어야 합니다(`raven init --label <이름>`). |
+| `could not prove that it is this Raven node` | 노드의 제어 연결 이름에서 답한 것이 이 노드라는 것을 증명하지 못했습니다. 다른 프로그램이 그 이름을 차지했거나, 노드가 다른 폴더에서 또는 0.1.0으로 실행 중입니다. 비밀은 보내지 않았습니다. 그 프로세스를 끝내고 `raven up`으로 다시 띄웁니다. |
+| `did not finish within 5 seconds` | 노드가 바빠서 답하지 못했거나, 다른 프로그램이 그 자리에서 답하지 않고 있습니다. 비밀은 보내지 않았습니다. 다시 해 보고, 계속되면 노드 프로세스와 그 자리를 차지했을 수 있는 프로그램을 끝낸 뒤 `raven up`으로 다시 띄웁니다. |
+| 0.1.1로 올린 뒤 `could not prove` 또는 `A Raven node is already running for this home` | 0.1.0 노드가 아직 돌고 있습니다. 0.1.1의 `raven stop`으로는 멈출 수 없습니다. `raven up`을 실행한 터미널에서 Ctrl+C로 끝내거나 그 프로세스를 끝낸 뒤 다시 `raven up`합니다. 올리기 전에 `raven stop`으로 멈추면 이 문제가 생기지 않습니다. CLI, MCP 어댑터, 노드는 같은 버전이어야 합니다. 에이전트 클라이언트가 이미 띄운 0.1.0 `raven mcp`는 `refused this agent`라고 알리므로 에이전트 클라이언트도 다시 시작합니다. 상대 노드가 0.1.0이어도 서로 주고받을 수 있습니다. |
 | 판정이 계속 pending | `raven why <상대> --detail`로 어느 단계에서 멈췄는지 봅니다. 상대 에이전트가 `inbox`, `apply`, `checkpoint`를 부르는지 확인합니다. |

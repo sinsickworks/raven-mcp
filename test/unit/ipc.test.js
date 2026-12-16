@@ -275,3 +275,42 @@ test('the client handshake timer keeps no process alive', { timeout: 20_000 }, a
   assert.deepEqual([result.code, result.out.trim()], [0, 'pong']);
   assert.ok(Date.now() - started < 4000, 'it did not wait for the 5 s handshake timer');
 });
+
+test('nothing a client sends ends the node: a call that is not an object drops only that connection', { timeout: 20_000 }, async () => {
+  const store = newHome();
+  const { server, seen } = await serve(store);
+  const unhandled = [];
+  const record = error => unhandled.push(error);
+  process.on('unhandledRejection', record);
+  const handshake = async client => {
+    const mine = randomId(32);
+    client.send({ nonce: mine });
+    const theirs = (await client.next()).nonce;
+    client.send({ role: 'agent', proof: proofWith(store.token(), 'client', 'agent', mine, theirs) });
+    assert.deepEqual(await client.next(), { ok: true, role: 'agent' });
+  };
+  try {
+    for (const value of [null, [], 5, 'x']) {
+      const client = raw(store);
+      await handshake(client);
+      client.send(value);
+      assert.equal(await client.next(), null, `${JSON.stringify(value)} gets no answer`);
+      assert.ok(await client.closed(), `${JSON.stringify(value)} ends that connection`);
+    }
+    // Before the handshake: a proof that cannot even be turned into text.
+    const odd = raw(store);
+    odd.send({ nonce: randomId(32) });
+    await odd.next();
+    odd.send({ role: 'agent', proof: { toString: 1 } });
+    assert.deepEqual(await odd.next(), { ok: false, error: 'unauthorized' });
+
+    const admin = await connectControl(store.home, 'admin');
+    assert.deepEqual(await admin.call('ping'), { role: 'admin', method: 'ping' }, 'the node still serves new connections');
+    admin.close();
+    assert.deepEqual(seen.called, ['ping']);
+    assert.deepEqual(unhandled.map(String), []);
+  } finally {
+    process.off('unhandledRejection', record);
+    await server.close();
+  }
+});

@@ -92,7 +92,7 @@ export async function serveControl(home, token, handlers, { handshakeMs = HANDSH
       write(socket, { ok: false, error: 'unauthorized' });
       socket.end();
     };
-    lines(socket, async line => {
+    const onLine = async line => {
       if (refused) return;
       let message;
       try {
@@ -111,10 +111,15 @@ export async function serveControl(home, token, handlers, { handshakeMs = HANDSH
           return;
         }
         const role = ROLES.has(message?.role) ? message.role : null;
-        if (!role || !sameText(message.proof ?? '', proof(token, 'client', role, ...nonces))) return refuse();
+        if (!role || typeof message.proof !== 'string' || !sameText(message.proof, proof(token, 'client', role, ...nonces))) return refuse();
         clearTimeout(timer);
         context = handlers.open(role);
         write(socket, { ok: true, ...context.hello });
+        return;
+      }
+      // A call is an object; anything else is dropped, like a line that is not JSON.
+      if (message === null || typeof message !== 'object' || Array.isArray(message)) {
+        socket.destroy();
         return;
       }
       const { id, method, params } = message;
@@ -123,7 +128,9 @@ export async function serveControl(home, token, handlers, { handshakeMs = HANDSH
       } catch (error) {
         write(socket, { id, error: { code: error.code ?? 'failed', message: error.message } });
       }
-    });
+    };
+    // Nothing a client sends may end the node: an unexpected throw ends only this connection.
+    lines(socket, line => onLine(line).catch(() => socket.destroy()));
     socket.on('error', () => {});
     socket.on('close', () => {
       clearTimeout(timer);

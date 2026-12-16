@@ -30,10 +30,12 @@ test('two nodes pair with two codes and agree on the safety number', async () =>
   assert.equal(fromBusan.link.state, 'open');
   assert.equal(fromBusan.safety, pairing.safety.seoul);
 
+  // An invite from the node it is already paired with is a new connection attempt, not a second peer.
   const again = await seoul.cli(['invite', '--json']);
-  const twice = await busan.cli(['accept'], { input: JSON.parse(again.stdout).code });
-  assert.equal(twice.code, 3);
-  assert.match(twice.stderr, /Already paired with "seoul"/);
+  const twice = await busan.cli(['accept', '--json'], { input: JSON.parse(again.stdout).code });
+  assert.equal(twice.code, 0, twice.stderr);
+  assert.equal(JSON.parse(twice.stdout).safety, pairing.safety.seoul);
+  assert.deepEqual((await busan.admin('peers')).map(peer => peer.name), ['seoul']);
   const garbage = await busan.cli(['accept'], { input: 'raven1-not-a-real-code.sig' });
   assert.equal(garbage.code, 3);
   assert.match(garbage.stderr, /damaged|incomplete/);

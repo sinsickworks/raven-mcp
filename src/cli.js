@@ -29,6 +29,8 @@ Pair two nodes (both running; codes go over a channel you trust):
                                 (without [code], paste it on standard input)
   raven accept [reply code]     back on the first machine: paired
   raven peers                   peers, link state and safety numbers
+  raven forget <peer>           unpair; its records stay on this node and
+                                come back if you pair with it again
 
 Reconnect without a relay:
   raven connect <peer>          prints an offer code; the peer accepts it and
@@ -100,12 +102,13 @@ async function admin(home, method, params) {
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-async function waitForLink(home, peer, seconds) {
+/** Wait for a link newer than `after`: pairing again or reconnecting replaces an open one. */
+async function waitForLink(home, peer, seconds, after = 0) {
   const until = Date.now() + seconds * 1000;
   while (Date.now() < until) {
     const peers = await admin(home, 'peers');
     const found = peers.find(item => item.name === peer);
-    if (found?.link.state === 'open') return found.link;
+    if (found?.link.state === 'open' && found.link.gen > after) return found.link;
     await sleep(250);
   }
   return null;
@@ -197,10 +200,11 @@ const commands = {
   async accept({ home, values, args }) {
     const code = args[0] ?? await readStdin();
     if (!code) throw new UsageError('Give the code as an argument or on standard input.');
+    const before = new Map((await admin(home, 'peers')).map(peer => [peer.name, peer.link.gen ?? 0]));
     const result = await admin(home, 'accept', { code });
     if (result.kind === 'paired' || result.kind === 'connecting') {
       const waitSeconds = values.wait === undefined ? 20 : Number(values.wait);
-      const link = waitSeconds > 0 ? await waitForLink(home, result.peer, waitSeconds) : null;
+      const link = waitSeconds > 0 ? await waitForLink(home, result.peer, waitSeconds, before.get(result.peer) ?? 0) : null;
       if (values.json) return json({ ...result, link });
       if (result.kind === 'paired') {
         print(`Paired with ${result.peer}. Safety number: ${result.safety}`);
@@ -229,6 +233,16 @@ const commands = {
     print(`Offer for ${result.peer}, valid for ${result.expiresInMinutes} minutes. Send it to ${result.peer}; they run "raven accept" and send back an answer.`);
     print('');
     print(result.code);
+    return EXIT.pass;
+  },
+
+  async forget({ home, values, args }) {
+    const peer = args[0] ?? values.peer;
+    if (!peer) throw new UsageError('Name the peer: raven forget <peer>');
+    const result = await admin(home, 'forget', { peer });
+    if (values.json) return json(result);
+    print(`Forgot ${result.peer}: this node no longer accepts codes or connections from it, and its changes are hidden from agents and reports.`);
+    print(`Nothing was deleted from the logs. Pair with ${result.peer} again ("raven invite") to bring its records back.`);
     return EXIT.pass;
   },
 

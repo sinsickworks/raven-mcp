@@ -52,7 +52,7 @@ export function parseFaults(value) {
 }
 
 const AGENT_METHODS = new Set(['send', 'inbox', 'apply', 'skip', 'checkpoint', 'wait', 'status', 'delivery', 'why']);
-const ADMIN_METHODS = new Set(['invite', 'accept', 'connect', 'peers', 'status', 'delivery', 'why', 'stop']);
+const ADMIN_METHODS = new Set(['invite', 'accept', 'connect', 'forget', 'peers', 'status', 'delivery', 'why', 'stop']);
 
 export class RavenNode extends EventEmitter {
   constructor(home, { faults = parseFaults(process.env.RAVEN_FAULTS), now = () => Date.now() } = {}) {
@@ -171,7 +171,14 @@ export class RavenNode extends EventEmitter {
       const link = this.links.get(peer.id);
       links.set(peer.id, link ? { gen: link.gen, state: link.state } : null);
     }
-    return { self: this.self, peers: this.peers, changes: this.changes, evidence: this.evidence, links, now: this.now() };
+    // A forgotten peer's changes stay on disk and come back if it is paired again.
+    const changes = new Map([...this.changes].filter(([, change]) => this.peers.has(change.peer)));
+    return { self: this.self, peers: this.peers, changes, evidence: this.evidence, links, now: this.now() };
+  }
+
+  /** Agents see only changes from peers that are still paired. */
+  #fromPaired(id) {
+    return this.peers.has(this.changes.get(id)?.peer);
   }
 
   // ---------------------------------------------------------------- control
@@ -191,6 +198,7 @@ export class RavenNode extends EventEmitter {
       case 'invite': return this.invite();
       case 'accept': return this.accept(params.code);
       case 'connect': return this.connect(params.peer);
+      case 'forget': return this.forget(params.peer);
       case 'peers': return this.peerList();
       case 'stop': setTimeout(() => this.stop(), 10); return { stopping: true };
       case 'status': return this.status(context.session ?? null);
@@ -234,6 +242,7 @@ export class RavenNode extends EventEmitter {
     switch (decoded.payload.k) {
       case 'invite': {
         const invite = readInvite(decoded, this.now());
+        const known = this.peers.has(invite.node.id);
         const peer = this.#addPeer(invite.node);
         const link = this.#newLink(peer, 'answer', INVITE_TTL_MS);
         let answer;
@@ -241,7 +250,8 @@ export class RavenNode extends EventEmitter {
           answer = await link.createAnswer(invite.desc);
         } catch {
           link.close('answer-failed');
-          this.#removePeer(peer);
+          // Undo only a pairing that this attempt made.
+          if (!known && this.peers.get(peer.id) === peer) this.#removePeer(peer);
           throw new CodeError('Could not answer this invite. Ask for a new one.');
         }
         const reply = { v: 1, k: 'reply', n: invite.nonce, node: this.self, desc: answer, at: this.now() };
@@ -285,7 +295,13 @@ export class RavenNode extends EventEmitter {
 
   #addPeer(node) {
     if (node.id === this.self.id) throw new CodeError('This code was made by this node itself.');
-    if (this.peers.has(node.id)) throw new CodeError(`Already paired with "${this.peers.get(node.id).label}".`);
+    const known = this.peers.get(node.id);
+    if (known) {
+      // The same node pairing again, after an interrupted pairing for example:
+      // a new connection attempt, not a second peer.
+      if (known.sign === node.sign && known.seal === node.seal && known.label === node.label) return known;
+      throw new CodeError(`Already paired with "${known.label}".`);
+    }
     if (node.label === this.self.label) throw new CodeError(`The other node is also called "${node.label}". One of you needs a different label.`);
     for (const peer of this.peers.values()) {
       if (peer.label === node.label) throw new CodeError(`A different peer is already called "${node.label}".`);
@@ -301,6 +317,17 @@ export class RavenNode extends EventEmitter {
     this.peers.delete(peer.id);
     this.store.savePeers([...this.peers.values()]);
     this.#record('unpaired', { peer: peer.id });
+  }
+
+  /** Unpair: the peer's keys, link and attempts go; its changes and evidence stay on disk. */
+  forget(label) {
+    const peer = this.#peerByLabel(label);
+    this.#removePeer(peer);
+    for (const [nonce, offer] of this.offers) if (offer.peerId === peer.id) this.offers.delete(nonce);
+    for (const link of [...(this.attempts.get(peer.id) ?? [])]) link.close('forgotten');
+    this.attempts.delete(peer.id);
+    this.links.get(peer.id)?.close('forgotten');
+    return { peer: peer.label, forgotten: true };
   }
 
   peerList() {
@@ -383,7 +410,7 @@ export class RavenNode extends EventEmitter {
 
   /** With a relay, keep a link to every peer. Without one, people reconnect with codes. */
   #maintain(peer) {
-    if (!this.relay || this.stopping || this.links.get(peer.id)?.state === 'open') return;
+    if (!this.relay || this.stopping || !this.peers.has(peer.id) || this.links.get(peer.id)?.state === 'open') return;
     for (const link of this.attempts.get(peer.id) ?? []) if (link.state === 'connecting') return;
     this.#offerViaRelay(peer).catch(() => {});
   }
@@ -465,7 +492,8 @@ export class RavenNode extends EventEmitter {
 
   /** Live frames go out only on an open link; whatever is missed is covered by the next sync. */
   #sendTo(peer, frame) {
-    const link = this.links.get(peer.id);
+    // A change can outlive its peer: after "forget" there is nobody to tell.
+    const link = peer && this.links.get(peer.id);
     return link?.state === 'open' && link.send(frame);
   }
 
@@ -682,7 +710,7 @@ export class RavenNode extends EventEmitter {
 
   agentInbox(session, { limit = 20 } = {}) {
     const max = Math.min(Math.max(Number.isInteger(limit) ? limit : 20, 1), 50);
-    const unread = [...this.incoming].filter(([, entry]) => entry.status === 'unread').sort((a, b) => a[1].order - b[1].order);
+    const unread = [...this.incoming].filter(([id, entry]) => entry.status === 'unread' && this.#fromPaired(id)).sort((a, b) => a[1].order - b[1].order);
     const taken = unread.slice(0, max).map(([id]) => this.changes.get(id));
     for (const change of taken) {
       const event = this.#record('read', { change: change.id, session });
@@ -692,7 +720,7 @@ export class RavenNode extends EventEmitter {
     this.#broadcast({ t: 'presence', session, event: 'inbox', at: event.at, ref: event.n });
     const takenIds = new Set(taken.map(change => change.id));
     const open = [...this.incoming]
-      .filter(([id, entry]) => entry.status === 'read' && entry.session === session && !takenIds.has(id))
+      .filter(([id, entry]) => entry.status === 'read' && entry.session === session && !takenIds.has(id) && this.#fromPaired(id))
       .map(([id]) => id);
     return {
       changes: taken.map(change => ({
@@ -728,6 +756,7 @@ export class RavenNode extends EventEmitter {
     const unread = [];
     const unhandled = [];
     for (const [id, entry] of this.incoming) {
+      if (!this.#fromPaired(id)) continue;
       if (entry.status === 'unread') unread.push(id);
       else if (entry.status === 'read' && entry.session === session) unhandled.push(id);
     }
@@ -749,7 +778,7 @@ export class RavenNode extends EventEmitter {
 
   agentWait(session, { seconds = 30 } = {}) {
     const limit = Math.min(Math.max(Number(seconds) || 30, 1), 120);
-    const count = () => [...this.incoming.values()].filter(entry => entry.status === 'unread').length;
+    const count = () => this.#unreadCount();
     if (count()) return { unread: count(), waitedSeconds: 0 };
     const started = this.now();
     return new Promise(resolve => {
@@ -763,9 +792,15 @@ export class RavenNode extends EventEmitter {
     });
   }
 
+  #unreadCount() {
+    let count = 0;
+    for (const [id, entry] of this.incoming) if (entry.status === 'unread' && this.#fromPaired(id)) count += 1;
+    return count;
+  }
+
   status(session = null) {
     const report = judge(this.#view(), {});
-    const unread = [...this.incoming.values()].filter(entry => entry.status === 'unread').length;
+    const unread = this.#unreadCount();
     return {
       node: this.self.label,
       session,

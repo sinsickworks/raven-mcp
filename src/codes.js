@@ -86,7 +86,10 @@ export function readReply(decoded, invites, now = Date.now()) {
   const node = checkNode(payload.node);
   if (!verifyBytes(node.sign, json, signature)) throw new CodeError('The reply signature does not match its key.');
   const invite = invites.get(String(payload.n ?? ''));
-  if (!invite) throw new CodeError('This reply does not answer an invite from this node, or the invite was already used.');
+  if (!invite) {
+    throw new CodeError('This reply does not answer an invite that this node still has open: the invite was already used, it expired, '
+      + 'or this node was restarted after making it. Run "raven invite" again and send the new code.');
+  }
   if (!sameText(replyMac(invite.secret, payload), payload.mac ?? '')) throw new CodeError('This reply was not made from our invite.');
   checkFresh(payload.at, INVITE_TTL_MS, now);
   return { node, invite, desc: checkDescription(payload.desc, 'answer') };

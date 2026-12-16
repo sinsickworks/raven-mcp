@@ -317,6 +317,55 @@ test('nothing a client sends ends the node: a call that is not an object drops o
   }
 });
 
+test('the node counts a client proof only when it is a string; a throw while it reads a line refuses only that connection', { timeout: 20_000 }, async () => {
+  const store = newHome();
+  const { server, seen } = await serve(store);
+  const unhandled = [];
+  const record = error => unhandled.push(error);
+  process.on('unhandledRejection', record);
+  try {
+    // The right proof inside an array turns into the same text, so only its type gives it away.
+    const wraps = [right => [right], () => ({ toString: 1 }), () => ({}), () => 5, () => true, () => null];
+    for (const wrap of wraps) {
+      const client = raw(store);
+      const mine = randomId(32);
+      client.send({ nonce: mine });
+      const theirs = (await client.next()).nonce;
+      const value = wrap(proofWith(store.token(), 'client', 'agent', mine, theirs));
+      client.send({ role: 'agent', proof: value });
+      assert.deepEqual(await client.next(), { ok: false, error: 'unauthorized' }, `proof ${typeof value}`);
+      assert.ok(await client.closed());
+    }
+    assert.deepEqual(seen.opened, []);
+    const admin = await connectControl(store.home, 'admin');
+    assert.deepEqual(await admin.call('ping'), { role: 'admin', method: 'ping' }, 'the node still serves new connections');
+    admin.close();
+  } finally {
+    await server.close();
+  }
+
+  // Any throw in the line handler, here from opening the session, ends only that connection.
+  let opens = 0;
+  const shaky = await serveControl(store.home, store.token(), {
+    open: role => {
+      if (++opens === 1) throw new Error('open failed');
+      return { role, hello: { role } };
+    },
+    call: async () => 'pong',
+    close: () => {}
+  });
+  try {
+    await assert.rejects(connectControl(store.home, 'admin', { handshakeMs: 2000 }), error => error.code === 'closed');
+    const admin = await connectControl(store.home, 'admin');
+    assert.equal(await admin.call('ping'), 'pong', 'the node still serves new connections');
+    admin.close();
+    assert.deepEqual(unhandled.map(String), []);
+  } finally {
+    process.off('unhandledRejection', record);
+    await shaky.close();
+  }
+});
+
 test('a client counts the node proof only when it is a string; an answer it cannot read ends the call, not the process', { timeout: 20_000 }, async () => {
   const store = newHome();
   const token = store.token();

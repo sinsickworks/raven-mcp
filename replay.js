@@ -84,6 +84,10 @@ function localize(){
  $('#article').href=lang==='ko'?'./handoff.ko.html':'./handoff.html';
  $('#codex').href=lang==='ko'?'./codex.ko.html':'./codex.html';
  if($('#wsl')) $('#wsl').href=lang==='ko'?'./wsl.ko.html':'./wsl.html';
+ if($('#recovery')) {
+  $('#recovery').href=lang==='ko'?'./recovery.ko.html':'./recovery.html';
+  $('#recovery span').textContent=lang==='ko'?'처리 보고는 한 번인데 왜 DB 값은 2일까?':'One completion report, two database writes';
+ }
  if($('#clip').lang!==lang){
   $('#clip').lang=lang;
   $('#clip').src='./raven-'+lang+'.mp4';

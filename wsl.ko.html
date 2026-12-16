@@ -44,6 +44,7 @@ One task send. Two reads. One reported application. No model turn.</code></pre><
 <p>첫 번째 세션은 <code>apply</code>, <code>skip</code>, <code>checkpoint</code>를 호출하지 않았습니다. 처리하지 않은 상태로 종료했기 때문에 수신 노드가 <code>returned</code> 영수증을 보냈습니다. 다음 세션에서 <code>inbox</code>를 호출하자 같은 ID와 본문이 다시 왔습니다.</p>
 <p>두 번째 세션은 답을 <code>busan#1</code>으로 보내면서 원래 요청 <code>seoul#1</code>을 참조했습니다. Windows에서 답과 참조 ID를 직접 검사했습니다. 재전송 횟수는 0회였고 처리 보고는 1회였습니다.</p>
 <p><strong>실제 작업에서는</strong> 첫 세션이 파일을 수정한 직후 보고를 남기지 못했을 수도 있습니다. 다음 세션은 요청 ID와 현재 결과물을 확인한 뒤 남은 작업을 결정해야 합니다.</p>
+<p><a href="./recovery.ko.html#retry">다음 실험 · 재시도하면 DB가 두 번 바뀔까? ↗</a></p>
 <h2>Windows와 WSL2에서 재현하기</h2>
 <p>PC 한 대에 Windows용 Node.js와 WSL2의 Linux용 Node.js가 각각 필요합니다. 둘 다 22 이상을 사용하세요. 두 환경에서 별도 폴더에 아래 명령을 실행하세요. 이 예제는 운영체제별 네이티브 모듈을 사용하므로 <code>node_modules</code>는 각 환경에서 설치합니다.</p>
 <pre><code class="language-sh">git clone https://github.com/sinsickworks/raven-mcp.git

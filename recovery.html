@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One completion report. Why did the counter reach 2? | Raven MCP</title>
+<meta name="description" content="Compare three recorded SQLite retries across two MCP sessions. Choose when the worker exits and see which retry increments the same counter again.">
+<link rel="canonical" href="https://sinsickworks.github.io/raven-mcp/recovery.html">
+<link rel="alternate" hreflang="ko" href="https://sinsickworks.github.io/raven-mcp/recovery.ko.html">
+<link rel="alternate" hreflang="en" href="https://sinsickworks.github.io/raven-mcp/recovery.html">
+<meta property="og:title" content="One completion report. Why did the counter reach 2?">
+<meta property="og:site_name" content="Raven MCP">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://sinsickworks.github.io/raven-mcp/recovery.html">
+<meta property="og:description" content="Compare three recorded SQLite retries across two MCP sessions. Choose when the worker exits and see which retry increments the same counter again.">
+<meta property="og:image" content="https://sinsickworks.github.io/raven-mcp/preview-recovery-en.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="One reported application in each test. After a retry, the SQLite counter was 2 with separate commits and 1 with a single transaction.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://sinsickworks.github.io/raven-mcp/preview-recovery-en.png">
+<meta name="twitter:image:alt" content="One reported application in each test. After a retry, the SQLite counter was 2 with separate commits and 1 with a single transaction.">
+<link rel="icon" href="./raven.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./note.css">
+<link rel="stylesheet" href="./recovery.css">
+</head>
+<body><div class="page">
+<header><a href="./?lang=en" class="brand"><img src="./raven.svg" width="49" height="38" alt="">Raven<span>MCP</span></a>
+<nav><a id="lang" lang="ko" href="./recovery.ko.html">한국어</a><a class="gh" href="https://github.com/sinsickworks/raven-mcp">GitHub ↗</a></nav></header>
+<main><article><div class="eyebrow"><b></b> FIELD NOTE &nbsp; / &nbsp; 04</div>
+<h1>One completion report. Why did the counter reach 2?</h1>
+<div class="by">SQLITE &nbsp; / &nbsp; CODEX &nbsp; / &nbsp; <a href="./recovery.mjs">Read the driver ↗</a></div>
+<p>A sender asked a peer to increment a counter by one. The first MCP client read the request. Its SQLite worker exited early, and the client closed without reporting an outcome. The next client picked up the same task ID and retried.</p>
+<p>Choose where the worker stopped. Each case starts at zero in a fresh database. This page replays the recorded output.</p>
+<section id="retry" aria-label="Recorded SQLite retries">
+<fieldset disabled><legend>When did the worker exit?</legend>
+<div class="choices"><label><input type="radio" name="stop" value="before" data-counter="0" data-result="Missing" data-final="1" data-detail="The worker stopped before the commit. SQLite rolled back both writes. The next session found no stored result and added one." data-outcome="Added once"><span>Before commit</span></label>
+<label><input type="radio" name="stop" value="split" data-counter="1" data-result="Missing" data-final="2" data-detail="The counter changed, but the worker stopped before saving the result. The next session saw no record of the operation and added one again." data-outcome="Added twice" checked><span>Counter only</span></label>
+<label><input type="radio" name="stop" value="after" data-counter="1" data-result="1" data-final="1" data-detail="One transaction saved the increment and its result together. The next session found the result for the same operation ID and returned it." data-outcome="Reused result"><span>Both saved</span></label></div></fieldset>
+<div class="db" aria-live="polite" aria-atomic="true" data-case="split">
+<div class="dbhead"><b>SQLite <small>Start at 0, add 1</small></b><span id="outcome">Added twice</span></div>
+<dl class="dbline">
+<div><dt>On reopen</dt><dd id="counter">1</dd></div>
+<div><dt>Saved result</dt><dd id="saved">Missing</dd></div>
+<div><dt>After retry</dt><dd id="final">2</dd></div>
+</dl><p id="detail">The counter changed, but the worker stopped before saving the result. The next session saw no record of the operation and added one again.</p></div>
+<div class="delivery-data"><div class="dbhead"><b>Raven delivery</b><span>PASS</span></div><dl><div><dt>Sent</dt><dd>1</dd></div><div><dt>Arrived</dt><dd>1</dd></div><div><dt>Reads</dt><dd>2</dd></div><div><dt>Reported</dt><dd>1</dd></div></dl></div>
+<noscript>All three cases are listed in the recorded output below.</noscript>
+</section>
+<details><summary>Compare all three runs</summary>
+<ol><li><b>Before commit · 0 → 1</b>　The worker stopped before the commit. SQLite rolled back both writes. The next session found no stored result and added one.</li><li><b>Counter only · 1 → 2</b>　The counter changed, but the worker stopped before saving the result. The next session saw no record of the operation and added one again.</li><li><b>Both saved · 1 → 1</b>　One transaction saved the increment and its result together. The next session found the result for the same operation ID and returned it.</li></ol>
+<pre><code>stop point / before retry [value, receipt] / retry / value / sent arrived reads applied
+before [0,null] written 1 / 1 1 2 1 PASS
+split [1,null] written 2 / 1 1 2 1 PASS
+after [1,1] replayed 1 / 1 1 2 1 PASS
+Later value 11 / replay returned 1 / changed payload rejected / value still 11
+One PC. Seven Codex app-server clients. No model turn. Three independent databases.</code></pre></details>
+<h2>Why every delivery passed</h2>
+<p>Raven recorded one send, one arrival and two reads. Closing the first client returned the request to the inbox. Only the second client reported <code>apply</code>. The two reads tell you where to investigate a retry. You still have to check the application to count its writes.</p>
+<p>In the last case the application stored the change, an operation ID scoped to the sender, the action and the original result in one transaction. We then advanced the counter to 11. Retrying the original operation returned <strong>1</strong>. Changing the action under that ID caused a conflict. The counter stayed at 11.</p>
+<h2>Reproduce the result</h2>
+<p>We ran three repetitions with Windows, Node.js 24.22.2, SQLite 3.53.4 and Codex CLI 0.178.0. Use a fresh checkout.</p>
+<pre><code>git clone https://github.com/sinsickworks/raven-mcp.git
+cd raven-mcp
+git switch --detach a0b5f08cccddce2c076855aa43c87d459a989f97
+npm ci</code></pre>
+<p class="downloads"><a href="./recovery.mjs" download>Download the driver</a> · <a href="./recovery-run.txt">Read the output</a></p><p class="digest">SHA-256 &nbsp; ce7f6584cbea3ec1991917e5ea573934e270da493115304e8b57063ee0b231b9</p>
+<p>Review <code>recovery.mjs</code> and save it beside <code>package.json</code>. Set <code>RAVEN_CODEX_BIN</code> to the full path to the native Codex executable if needed.</p>
+<pre><code>node recovery.mjs</code></pre>
+<p>The test expects a duplicate increment in the middle case. It checks the worker’s exit code of 23 and the values in each reopened database. When all assertions pass, the main script exits with code 0.</p>
+<h2>What we tested</h2>
+<p>Two Raven nodes on one PC kept a WebRTC channel open. The script called MCP tools through seven Codex app-server clients without starting a model turn. The test application handled SQLite. We did not test concurrent writers, power loss or remote merges. External services need their own way to check prior results.</p>
+<p><a href="https://github.com/sinsickworks/raven-mcp">Explore Raven MCP on GitHub</a> · <a href="./wsl.html#replay">Replay the WSL2 handoff</a></p>
+</article></main>
+<footer><a href="./?lang=en">← Back to the replay</a><a href="https://github.com/sinsickworks/raven-mcp">GitHub ↗</a></footer></div>
+<script type="module" src="./recovery.js"></script></body></html>

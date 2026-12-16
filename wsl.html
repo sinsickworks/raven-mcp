@@ -44,6 +44,7 @@ One task send. Two reads. One reported application. No model turn.</code></pre><
 <p>The first session closed without calling <code>apply</code>, <code>skip</code> or <code>checkpoint</code>. The receiving node issued a <code>returned</code> receipt. When the next session called <code>inbox</code>, it got the same ID and the same text.</p>
 <p>Session two sent its answer as <code>busan#1</code>, referencing the original <code>seoul#1</code>. We checked the reference and the arithmetic on Windows. The task had zero resends and one reported application.</p>
 <p><strong>Before doing real work twice</strong>, check what already changed. A session might edit a file and exit before reporting it. The next session can use the task ID to look up previous work and decide what remains.</p>
+<p><a href="./recovery.html#retry">Next experiment · Can a retry increment a counter twice? ↗</a></p>
 <h2>Reproduce it on Windows and WSL2</h2>
 <p>Use Node.js 22 or later on Windows and independently inside WSL2. Run these commands in separate folders on each side. The demo uses a native module. Install the dependencies separately for each OS.</p>
 <pre><code class="language-sh">git clone https://github.com/sinsickworks/raven-mcp.git

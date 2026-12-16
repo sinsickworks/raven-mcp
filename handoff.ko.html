@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebRTC 연결은 살아 있는데 에이전트가 요청을 놓쳤다 | Raven MCP</title>
+<meta name="description" content="도착한 요청을 놓친 세션과 돌아오지 않은 영수증을 비교합니다. 기록 한 줄을 꺼서 판정이 바뀌는 순간을 확인해 보세요.">
+<link rel="canonical" href="https://sinsickworks.github.io/raven-mcp/handoff.ko.html">
+<link rel="alternate" hreflang="ko" href="https://sinsickworks.github.io/raven-mcp/handoff.ko.html">
+<link rel="alternate" hreflang="en" href="https://sinsickworks.github.io/raven-mcp/handoff.html">
+<meta property="og:title" content="WebRTC 연결은 살아 있는데 에이전트가 요청을 놓쳤다">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://sinsickworks.github.io/raven-mcp/handoff.ko.html">
+<meta property="og:description" content="도착한 요청을 놓친 세션과 돌아오지 않은 영수증을 비교합니다. 기록 한 줄을 꺼서 판정이 바뀌는 순간을 확인해 보세요.">
+<meta property="og:image" content="https://sinsickworks.github.io/raven-mcp/card-ko.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="./raven.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./note.css">
+</head>
+<body><div class="page">
+<header><a href="./?lang=ko" class="brand"><img src="./raven.svg" width="49" height="38" alt="">Raven<span>MCP</span></a>
+<nav><a id="lang" lang="en" href="./handoff.html">English</a><a class="gh" href="https://github.com/sinsickworks/raven-mcp">GitHub ↗</a></nav></header>
+<main><article>
+<div class="eyebrow"><b></b> 실험 기록 &nbsp; / &nbsp; 01</div>
+<h1>WebRTC 연결은 살아 있는데 에이전트가 요청을 놓쳤다</h1>
+<div class="by">SINSICK WORKS &nbsp; / &nbsp; <a href="./?lang=ko">실행 기록 재생 ↗</a></div>
+<p>“클라이언트에서 <code>X-Api-Version: 2</code> 헤더도 보내주세요.”</p>
+<p>요청을 받은 쪽은 작업을 마쳤다고 알렸습니다. 연결은 계속 열려 있었고 요청은 수신 노드에 저장됐습니다. 그런데 정작 그 세션에서 받은편지함을 연 기록이 없습니다.</p>
+<p>신식수공업에서 만든 오픈소스 <a href="https://github.com/sinsickworks/raven-mcp">Raven MCP</a>의 재현 시나리오입니다. 두 에이전트가 작업을 주고받을 때 어디까지 진행됐다고 말할 수 있는지 확인하려고, 한 번은 받은편지함 확인을 건너뛰고 한 번은 도착 영수증을 누락시켰습니다.</p>
+<h2>언제 실패라고 부를 수 있을까</h2>
+<p>첫 실험에서는 <code>seoul</code>이 보낸 두 번째 요청을 <code>busan</code>의 새 세션이 놓쳤습니다. 송신 측에서 본 기록을 순서대로 줄이면 이렇습니다.</p>
+<table>
+<thead>
+<tr>
+<th>기록 시각</th>
+<th>송신 노드가 알게 된 사실</th>
+<th>판정</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1.703초</td>
+<td><code>seoul#2</code> 전송</td>
+<td>대기</td>
+</tr>
+<tr>
+<td>1.706초</td>
+<td>수신 노드에 도착</td>
+<td>대기</td>
+</tr>
+<tr>
+<td>2.580초</td>
+<td>세션 2가 <code>checkpoint</code>를 호출했고 미열람 목록에 이 요청이 남음</td>
+<td>실패</td>
+</tr>
+<tr>
+<td>3.268초</td>
+<td>세션 3에서 요청을 읽음</td>
+<td>대기</td>
+</tr>
+<tr>
+<td>3.281초</td>
+<td>세션 3에서 <code>apply</code>를 한 번 보고함</td>
+<td>통과</td>
+</tr>
+</tbody></table><section id="compare" hidden><div><b>세션 2의 확인 기록</b><label><input type="checkbox" id="toggle" checked> 미열람 목록을 판정에 포함</label></div><output id="result" aria-live="polite"></output><p>전송 1회, 도착 1회, 읽음 0회는 그대로입니다. 체크를 해제하면 이 기록에서 확인 지점 하나만 빠집니다.</p></section>
+<p>시각은 한 차례 실행에서 얻은 상대값입니다. 네트워크 속도를 재는 실험은 아닙니다.</p>
+<p>핵심은 세 번째 줄입니다. 도착 직후 읽음이 0이어도 상대가 다른 작업 중일 수 있습니다. 이때 실패라고 판단하면 정상적으로 처리 중인 요청까지 재전송하게 됩니다. 그런데 상대가 스스로 작업을 정리하는 시점에 아직 읽지 않은 요청이 남았다는 기록을 보내면, 해당 세션에서 요청을 놓쳤다고 판단할 수 있습니다.</p>
+<p>이 경우 손볼 곳은 세션 시작 절차입니다. 새 세션이 열릴 때마다 <code>inbox</code>를 호출하도록 바꾸자 다음 세션이 그대로 남아 있던 요청을 꺼냈습니다. 송신 측이 새 요청을 만들 필요는 없었습니다.</p>
+<p><a href="./?lang=ko&case=unread&step=3">미열람이 확인된 단계부터 재생하기</a></p>
+<h2>같은 요청을 두 번 보낸 경우</h2>
+<p>두 번째 실험에서는 수신 노드가 보내는 영수증을 의도적으로 누락시켰습니다. 송신자가 알 수 있는 건 전송했다는 사실뿐입니다. 본문이 중간에 사라졌을 수도 있고 영수증만 돌아오지 않았을 수도 있습니다. 그래서 판정은 대기입니다.</p>
+<p>다시 연결된 뒤 송신 노드는 같은 ID인 <code>seoul#3</code>을 한 번 더 보냈습니다. 수신 노드는 중복을 한 건 걸렀고 다음 세션의 받은편지함에는 한 건이 나타났습니다.</p>
+<pre><code class="language-text">보냄 2회   중복 제외 1건   읽음 1회   반영 보고 1회
+</code></pre>
+<p><a href="./?lang=ko&case=retry&step=3">재전송 직후 기록 보기</a></p>
+<p>두 실험은 왜 복구 방법을 다르게 골라야 하는지 보여줍니다. 도착한 요청을 세션이 놓쳤다면 수신 측에서 받은편지함을 다시 열어야 합니다. 도착 자체가 확인되지 않았다면 동일한 ID로 재시도하고 수신 측에서 중복을 걸러야 합니다.</p>
+<h2>직접 재현하기</h2>
+<p>Node.js 22 이상과 Git, npm이 필요합니다. 아래 명령으로 로컬 데모를 실행할 수 있습니다.</p>
+<pre><code class="language-sh">git clone https://github.com/sinsickworks/raven-mcp.git
+cd raven-mcp
+npm ci
+npm run demo
+</code></pre>
+<p>단계별 판정만 실험하려면 저장소 최상위에 <code>compare.mjs</code>를 만들고 아래 코드를 넣어 <code>node compare.mjs</code>로 실행할 수 있습니다. 테스트용 기록을 만드는 코드라 네트워크 연결은 열지 않습니다.</p>
+<aside class="example"><a download href="./compare.mjs">compare.mjs ↓</a></aside><pre><code class="language-js">import { scenario } from &#39;./test/helpers/view.js&#39;
+import { judge } from &#39;./src/judge.js&#39;
+
+const s = scenario().session(1, &#39;inbox&#39;).send(2)
+function report() {
+  const d = judge(s.view(), { id: &#39;seoul#2&#39; }).deliveries[0]
+  console.log(d.status, d.verdict)
+}
+
+report()
+s.arrived(2).session(2, &#39;start&#39;)
+report()
+s.checkpoint(2, { unread: [2] })
+report()
+s.session(2, &#39;end&#39;).session(3, &#39;start&#39;).read(2, 3)
+report()
+s.applied(2, 3)
+report()
+</code></pre>
+<pre><code class="language-text">pending awaiting-arrival
+pending arrived-awaiting-read
+fail unread-at-checkpoint
+pending read-awaiting-outcome
+pass applied
+</code></pre>
+<p>여기서 <code>s.checkpoint(...)</code> 줄만 빼고 실행하면 세 번째 판정도 대기입니다. 미열람 상태라는 증거가 언제 도착했는지가 결과를 바꿉니다.</p>
+<h2>이 기록으로 확인할 수 있는 범위</h2>
+<p>실험에는 Windows PC 한 대에서 실행한 노드 프로세스 두 개와 로컬 릴레이, 스크립트로 동작하는 MCP 클라이언트를 썼습니다. WebRTC 데이터 채널은 실제로 열었습니다. 서울과 부산은 노드에 붙인 이름입니다. 외부망 사이의 전송이나 실제 언어 모델의 판단은 이 실험에 포함되지 않습니다.</p>
+<p><code>apply</code>는 에이전트가 처리했다고 보고한 기록입니다. 처음 요청대로 헤더가 실제로 나가는지 보려면 HTTP 요청을 확인하는 테스트가 하나 더 필요합니다. 여러분의 에이전트는 작업 완료를 알리기 전에 무엇을 확인하나요?</p>
+<p><a href="./trace.json">실행 기록</a> · <a href="https://github.com/sinsickworks/raven-mcp/blob/a0b5f08cccddce2c076855aa43c87d459a989f97/src/judge.js">판정 코드</a> · <a href="https://github.com/sinsickworks/raven-mcp">저장소</a></p>
+<p class="byline">신식수공업에서 공개한 프로젝트입니다. 데모 실행, 기록 정리 및 글 작성에 AI 도구를 사용했습니다.</p>
+</article></main>
+<footer><a href="./?lang=ko">← 두 사례 재생하기</a><a href="https://github.com/sinsickworks/raven-mcp">GitHub ↗</a></footer>
+</div><script type="module" src="./note.js"></script></body>
+</html>

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The WebRTC link was open. Which agent missed the task? | Raven MCP</title>
+<meta name="description" content="When should a pending task become a failure? Try removing one checkpoint from a recorded handoff between two MCP clients.">
+<link rel="canonical" href="https://sinsickworks.github.io/raven-mcp/handoff.html">
+<link rel="alternate" hreflang="ko" href="https://sinsickworks.github.io/raven-mcp/handoff.ko.html">
+<link rel="alternate" hreflang="en" href="https://sinsickworks.github.io/raven-mcp/handoff.html">
+<meta property="og:title" content="The WebRTC link was open. Which agent missed the task?">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://sinsickworks.github.io/raven-mcp/handoff.html">
+<meta property="og:description" content="When should a pending task become a failure? Try removing one checkpoint from a recorded handoff between two MCP clients.">
+<meta property="og:image" content="https://sinsickworks.github.io/raven-mcp/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="./raven.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./note.css">
+</head>
+<body><div class="page">
+<header><a href="./?lang=en" class="brand"><img src="./raven.svg" width="49" height="38" alt="">Raven<span>MCP</span></a>
+<nav><a id="lang" lang="ko" href="./handoff.ko.html">한국어</a><a class="gh" href="https://github.com/sinsickworks/raven-mcp">GitHub ↗</a></nav></header>
+<main><article>
+<div class="eyebrow"><b></b> FIELD NOTE &nbsp; / &nbsp; 01</div>
+<h1>The WebRTC link was open. Which agent missed the task?</h1>
+<div class="by">SINSICK WORKS &nbsp; / &nbsp; <a href="./?lang=en">Open the replay ↗</a></div>
+<p>&quot;Also send the header <code>X-Api-Version: 2</code> from the client.&quot;</p>
+<p>The receiving node stored this request. Its agent later reported finishing work, yet the request was still unread. When two agents coordinate, which event should turn a pending request into a failure?</p>
+<p>We put that question into a <a href="https://github.com/sinsickworks/raven-mcp/blob/a0b5f08cccddce2c076855aa43c87d459a989f97/scripts/demo.js">Raven MCP demo</a>. Two scripted MCP clients communicate through paired nodes. We deliberately break the handoff in two different ways.</p>
+<h2>The connection stays up</h2>
+<p>In the first case the receiving agent restarts and skips its inbox. Here is what the sender observes for <code>seoul#2</code>. Times are offsets in a single local recording.</p>
+<table>
+<thead>
+<tr>
+<th>Time</th>
+<th>Evidence available to the sender</th>
+<th>Verdict</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1.703 s</td>
+<td>Request sent</td>
+<td>Pending</td>
+</tr>
+<tr>
+<td>1.706 s</td>
+<td>The other node acknowledged arrival</td>
+<td>Pending</td>
+</tr>
+<tr>
+<td>2.580 s</td>
+<td>Session 2 listed the request as unread at its checkpoint</td>
+<td>Fail</td>
+</tr>
+<tr>
+<td>3.268 s</td>
+<td>Session 3 read the request</td>
+<td>Pending</td>
+</tr>
+<tr>
+<td>3.281 s</td>
+<td>Session 3 reported applying it once</td>
+<td>Pass</td>
+</tr>
+</tbody></table><section id="compare" hidden><div><b>Session 2 checkpoint</b><label><input type="checkbox" id="toggle" checked> Include the unread list as evidence</label></div><output id="result" aria-live="polite"></output><p>The counts stay at one send, one arrival and zero reads. Untick the box to remove just the checkpoint from the recorded events.</p></section>
+<p>Between the second and third rows, the numbers for &quot;arrived&quot; and &quot;read&quot; stay at one and zero. The verdict changes because the receiver says it has finished while the request is on its unread list. Before this point it could simply have been busy.</p>
+<p>The fix in this case is to check <code>inbox</code> when each session starts. Session 3 picks up the original request. The sender never has to create another one.</p>
+<p><a href="./?lang=en&case=unread&step=3">Replay the missed checkpoint</a></p>
+<h2>A receipt goes missing</h2>
+<p>For the second case we make the demo drop the receiver’s receipts. The sender sees no acknowledgment for <code>seoul#3</code>. It can&#39;t tell whether the message got through. Raven keeps this request pending.</p>
+<p>On reconnect, the sender retries with the same message ID. The receiver recognizes the duplicate, so the agent sees one item. In the recorded run, two sends resulted in one duplicate, one read and one apply receipt.</p>
+<p><a href="./?lang=en&case=retry&step=3">Inspect the duplicate</a></p>
+<p>The two traces suggest different next steps. For a request known to be sitting in the inbox, check how a new session starts. For a request whose arrival is unknown, keep its ID stable across retries and deduplicate at the receiver.</p>
+<h2>Reproduce the decision</h2>
+<p>With Node.js 22+, Git and npm, run the local demo.</p>
+<pre><code class="language-sh">git clone https://github.com/sinsickworks/raven-mcp.git
+cd raven-mcp
+npm ci
+npm run demo
+</code></pre>
+<p>For a smaller experiment, save this as <code>compare.mjs</code> in the project root, then run <code>node compare.mjs</code>. It uses Raven&#39;s test fixture to exercise the judge without opening a connection.</p>
+<aside class="example"><a download href="./compare.mjs">compare.mjs ↓</a></aside><pre><code class="language-js">import { scenario } from &#39;./test/helpers/view.js&#39;
+import { judge } from &#39;./src/judge.js&#39;
+
+const s = scenario().session(1, &#39;inbox&#39;).send(2)
+function report() {
+  const d = judge(s.view(), { id: &#39;seoul#2&#39; }).deliveries[0]
+  console.log(d.status, d.verdict)
+}
+
+report()
+s.arrived(2).session(2, &#39;start&#39;)
+report()
+s.checkpoint(2, { unread: [2] })
+report()
+s.session(2, &#39;end&#39;).session(3, &#39;start&#39;).read(2, 3)
+report()
+s.applied(2, 3)
+report()
+</code></pre>
+<pre><code class="language-text">pending awaiting-arrival
+pending arrived-awaiting-read
+fail unread-at-checkpoint
+pending read-awaiting-outcome
+pass applied
+</code></pre>
+<p>Now remove just the <code>s.checkpoint(...)</code> line. The third result changes to <code>pending arrived-awaiting-read</code>. The difference is one piece of evidence from the receiving agent.</p>
+<h2>What the demo can establish</h2>
+<p>The recorded run used two node processes, a local signaling relay and scripted MCP clients on one Windows PC. The WebRTC data channels were real. The names seoul and busan label processes on the same machine. We didn&#39;t measure performance across networks or test a live language model.</p>
+<p>An <code>apply</code> receipt tells us what the agent reported. To verify that the client actually sends the new header, we would still need a test that inspects the outgoing HTTP request.</p>
+<p><a href="./trace.json">Recorded events</a> · <a href="https://github.com/sinsickworks/raven-mcp/blob/a0b5f08cccddce2c076855aa43c87d459a989f97/src/judge.js">Verdict logic</a> · <a href="https://github.com/sinsickworks/raven-mcp">Source on GitHub</a></p>
+<p class="byline">Raven MCP is an open-source project by Sinsick Works. AI tools helped run the demo, prepare the trace and write this note.</p>
+</article></main>
+<footer><a href="./?lang=en">← Back to the replay</a><a href="https://github.com/sinsickworks/raven-mcp">GitHub ↗</a></footer>
+</div><script type="module" src="./note.js"></script></body>
+</html>

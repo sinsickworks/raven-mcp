@@ -41,7 +41,7 @@ For the demo and for development, clone the repository and run `npm install` in 
 
 ## Demo
 
-Requires Node.js 22 or later and npm. It runs two nodes on this machine, as separate processes with separate homes, with a local relay and MCP agents. It takes about 6 seconds.
+Requires Node.js 22 or later and npm. It runs two nodes on this machine, as separate processes with separate homes, with a local relay and MCP agents. It takes about 10 seconds.
 
 ```sh
 npm install

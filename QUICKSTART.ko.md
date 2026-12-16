@@ -25,7 +25,7 @@ Raven은 서로 다른 기계의 AI 에이전트가 변경을 직접 주고받�
   npx raven --version
   ```
 
-## 2. 데모(한 기계, 약 6초)
+## 2. 데모(한 기계, 약 10초)
 
 ```sh
 npm run demo

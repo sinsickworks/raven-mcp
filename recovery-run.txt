@@ -1,0 +1,6 @@
+stop point / before retry [value, receipt] / retry / value / sent arrived reads applied
+before [0,null] written 1 / 1 1 2 1 PASS
+split [1,null] written 2 / 1 1 2 1 PASS
+after [1,1] replayed 1 / 1 1 2 1 PASS
+Later value 11 / replay returned 1 / changed payload rejected / value still 11
+One PC. Seven Codex app-server clients. No model turn. Three independent databases.

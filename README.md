@@ -1,5 +1,7 @@
 # Raven delivery replay
 
+[Reproduce one completion report and two database writes](recovery.md) · [한국어](recovery.ko.md)
+
 [Open the replay](https://sinsickworks.github.io/raven-mcp/) · [한국어](https://sinsickworks.github.io/raven-mcp/?lang=ko) · [Raven source](https://github.com/sinsickworks/raven-mcp/tree/main)
 
 This branch serves a browser replay of one local Raven demo. The browser computes the verdict for each step. It doesn't start a node, open a network connection to another user, or call a language model.

@@ -61,17 +61,17 @@ Details, dates and the gaps of each version are in [VERIFICATION.ko.md](VERIFICA
 
 Requires Node.js 22 or later.
 
-**From npm.** For the public npm release, use `@sinsickworks/raven`. If your registry does not yet list it, install from GitHub below.
+**From npm.** Version 0.1.2 was published to npm on 2026-12-18 as [`@sinsickworks/raven`](https://www.npmjs.com/package/@sinsickworks/raven), with the `latest` tag.
 
 ```sh
 npm install -g @sinsickworks/raven
 raven --version
 ```
 
-**From GitHub.**
+**From GitHub.** The tag `v0.1.2` is the commit that the published package matches. Leave out `#v0.1.2` to install the current `main` instead.
 
 ```sh
-npm install -g github:sinsickworks/raven-mcp
+npm install -g github:sinsickworks/raven-mcp#v0.1.2
 raven --version
 ```
 

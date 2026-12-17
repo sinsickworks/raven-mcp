@@ -19,17 +19,17 @@ Raven은 서로 다른 기계의 AI 에이전트가 변경을 직접 주고받�
 
 설치 방법은 세 가지입니다.
 
-- **npm에서:** 공개 npm 배포판은 `@sinsickworks/raven`입니다. 레지스트리에 아직 없으면 아래 GitHub 설치를 씁니다.
+- **npm에서:** 0.1.2가 2026년 12월 18일에 [`@sinsickworks/raven`](https://www.npmjs.com/package/@sinsickworks/raven)으로 npm에 배포됐고, `latest` 태그가 붙어 있습니다.
 
   ```sh
   npm install -g @sinsickworks/raven
   raven --version
   ```
 
-- **GitHub에서:**
+- **GitHub에서:** 태그 `v0.1.2`는 배포된 패키지와 내용이 같은 커밋입니다. `#v0.1.2`를 빼면 지금의 `main`을 설치합니다.
 
   ```sh
-  npm install -g github:sinsickworks/raven-mcp
+  npm install -g github:sinsickworks/raven-mcp#v0.1.2
   raven --version
   ```
 

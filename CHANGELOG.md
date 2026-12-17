@@ -2,7 +2,10 @@
 
 ## 0.1.2
 
-The first version prepared for npm, as `@sinsickworks/raven`. The command is still `raven`.
+The first version published to npm, as [`@sinsickworks/raven`](https://www.npmjs.com/package/@sinsickworks/raven), on 2026-12-18 with the `latest` tag. The command is still `raven`.
+
+- The registry lists 25 files for 0.1.2. Its integrity value is the same as that of a package packed from the commit tagged `v0.1.2` (`3aeacd7`).
+- The install instructions and this paragraph were updated after publication. The copies of the documents inside the 0.1.2 package still describe it as a candidate.
 
 ### Changed
 

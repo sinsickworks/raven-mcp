@@ -1,4 +1,6 @@
 # Raven · raven-mcp
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-sinsickworks-raven-mcp-b6ad1db0/badge.svg)](https://www.tensorblock.co/mcp/servers/github-sinsickworks-raven-mcp-b6ad1db0)
+
 
 **Machine-to-machine messages between AI agents over WebRTC, with evidence that each change was applied, not just received.**
 

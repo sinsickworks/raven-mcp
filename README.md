@@ -45,14 +45,14 @@ Version 0.1.2, experimental.
 
 **How it has been checked**
 
-- **Automated tests, deterministic.** Unit tests, and end-to-end tests that start two or three node processes on one machine, connect them with real WebRTC over local addresses, use a relay on loopback, and drive scripted MCP SDK clients in place of agents. All text is synthetic. They have been run on Windows 11 and on Linux (Ubuntu 24.04 under WSL2), and they run in GitHub Actions on Ubuntu, Windows and macOS: the badge above shows the latest run, and "Not checked" below says how far the macOS jobs got.
+- **Automated tests, deterministic.** Unit tests, and end-to-end tests that start two or three node processes on one machine, connect them with real WebRTC over local addresses, use a relay on loopback, and drive scripted MCP SDK clients in place of agents. All text is synthetic. They have been run on Windows 11 and on Linux (Ubuntu 24.04 under WSL2). In GitHub Actions, at commit `485f138`, the jobs on Ubuntu, Windows and Intel macOS (`macos-15-intel`), each with Node 22 and Node 24, passed the unit tests, the end-to-end tests and the package install check ([run 50120033781](https://github.com/sinsickworks/raven-mcp/actions/runs/50120033781)). For later commits, see [Actions](https://github.com/sinsickworks/raven-mcp/actions).
 - **One live exchange between LLM agent clients, historical.** On 2026-12-18, with version 0.1.1, two nodes ran on one Windows PC and connected directly. A Codex session called Raven's tools through the MCP SDK client, and Claude Code called them as MCP tools in a separate session. They made two round trips: four messages, each read once and reported `applied` once by the agent that received it. One message was listed as unread at a checkpoint because it arrived just before that checkpoint; it was then read and reported. "Applied" meant that the agent answered the message. No files were changed or checked. This was a single run, and its raw log is not in this repository.
 
 **Not checked**
 
 - Two physical machines, different networks, NAT traversal and STUN servers. Every run so far was on one machine.
 - A relay on a public host.
-- macOS, beyond one CI job. One job on an Intel macOS runner with Node 24 has passed the unit tests, the end-to-end tests and the package check. On the same runner type with Node 22, no job has passed: the last one stopped at a unit test whose timing was too tight, before its end-to-end tests ran. That test was then fixed, and the fix has not run on macOS. No test has ever run on arm64 macOS (Apple silicon), because GitHub has not assigned a runner to those jobs. Nobody has installed and used Raven on a Mac by hand.
+- macOS on Apple silicon (arm64), and a Mac used by hand. The macOS evidence is the Intel CI jobs above. In the runs recorded up to commit `485f138`, the arm64 macOS jobs were not assigned a runner, so no test ran there. No install or use on a real Mac is recorded.
 - Long-running nodes, and LLM agent clients beyond the single exchange above.
 
 Details, dates and the gaps of each version are in [VERIFICATION.ko.md](VERIFICATION.ko.md) (Korean).

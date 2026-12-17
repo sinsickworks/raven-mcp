@@ -34,7 +34,7 @@ Every run so far used one machine. Next is to run Raven between two physical mac
 - the same local network, then two different networks;
 - common NAT types, with and without a STUN server, to learn where a direct connection is impossible without TURN;
 - a relay on a real host behind TLS;
-- a real Mac, including Apple silicon: so far macOS has one passing CI job, on an Intel runner, and nothing by hand;
+- a real Mac, including Apple silicon: the macOS evidence so far is CI on Intel runners (Node 22 and 24, commit `485f138`), with nothing on arm64 and nothing by hand;
 - LLM agent clients on both machines, for longer than one short exchange.
 
 Results go into the verification record with dates, versions and the cases that did not work.

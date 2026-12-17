@@ -133,7 +133,7 @@
 
 ### CI 기록
 
-`.github/workflows/ci.yml`은 0.1.1 때 처음 돌았다. 아래 표의 마지막 세 줄이 0.1.2의 커밋이다. 표에 없는 커밋의 결과는 저장소의 [Actions 화면](https://github.com/sinsickworks/raven-mcp/actions)에서 본다.
+`.github/workflows/ci.yml`은 0.1.1 때 처음 돌았다. 아래 표의 마지막 네 줄이 0.1.2의 커밋이다. 표에 없는 커밋의 결과는 저장소의 [Actions 화면](https://github.com/sinsickworks/raven-mcp/actions)에서 본다.
 
 | 실행 | 커밋 | Ubuntu · Windows(Node 22, 24) | macOS arm64(`macos-latest`) | macOS Intel(`macos-15-intel`) |
 | --- | --- | --- | --- | --- |
@@ -142,20 +142,30 @@
 | [50023169616](https://github.com/sinsickworks/raven-mcp/actions/runs/50023169616) (pull request) | `526d2a5` | 작업이 만들어지지 않음 | 작업이 만들어지지 않음 | 없음 |
 | [50109008939](https://github.com/sinsickworks/raven-mcp/actions/runs/50109008939) (push) | `9bb90b4` (0.1.2의 첫 커밋) | 4개 작업 모두 성공, 패키지 확인 포함 | 2개 작업 모두 취소 | 2개 작업 모두 종단 간 테스트에서 실패 |
 | [50112173900](https://github.com/sinsickworks/raven-mcp/actions/runs/50112173900) (push, 두 번 시도) | `a6b55de` (제어 소켓 경로를 고친 커밋) | 4개 작업 모두 성공, 패키지 확인 포함 | 두 번 모두 2개 작업 취소 | 첫 시도: 2개 작업 모두 취소. 두 번째 시도: Node 24 성공, Node 22는 단위 테스트에서 실패 |
-| [50120033781](https://github.com/sinsickworks/raven-mcp/actions/runs/50120033781) (push) | `485f138` (릴레이 단위 테스트를 고친 커밋) | 4개 작업 모두 성공, 패키지 확인 포함 | 확인한 시점에 2개 작업 모두 러너 대기 중 | 2개 작업 모두 성공: [Node 22](https://github.com/sinsickworks/raven-mcp/actions/runs/50120033781/job/154539447684), [Node 24](https://github.com/sinsickworks/raven-mcp/actions/runs/50120033781/job/154539447630) |
+| [50120033781](https://github.com/sinsickworks/raven-mcp/actions/runs/50120033781) (push) | `485f138` (릴레이 단위 테스트를 고친 커밋) | 4개 작업 모두 성공, 패키지 확인 포함 | 2개 작업 모두 취소 | 2개 작업 모두 성공: [Node 22](https://github.com/sinsickworks/raven-mcp/actions/runs/50120033781/job/154539447684), [Node 24](https://github.com/sinsickworks/raven-mcp/actions/runs/50120033781/job/154539447630) |
+| [50121281174](https://github.com/sinsickworks/raven-mcp/actions/runs/50121281174) (push) | `3aeacd7` (태그 `v0.1.2`. 앞 커밋에서 문서만 바뀌었다) | 4개 작업 모두 성공 | 2개 작업 모두 취소 | 2개 작업 모두 성공 |
 
-- **arm64 macOS 작업:** `a6b55de`까지의 push 실행 네 번에서는 한 단계도 돌지 못하고 취소됐다. GitHub가 러너를 배정하지 못했다. `485f138` 실행에서는 확인한 시점에 러너를 기다리고 있었다. 테스트가 실패한 것이 아니라 돌지 못한 것이다. 이 표의 어떤 실행에서도 arm64 macOS에서는 테스트가 돌지 않았다.
+- **arm64 macOS 작업:** 이 표의 push 실행 모두에서 한 단계도 돌지 못하고 취소됐다. GitHub가 러너를 배정하지 못했다. 테스트가 실패한 것이 아니라 돌지 못한 것이다. 이 표의 어떤 실행에서도 arm64 macOS에서는 테스트가 돌지 않았다.
 - **Intel macOS 작업:**
   - `9bb90b4` 실행에서 처음으로 macOS 러너를 받았다. Node 22와 24 작업 모두 `npm test`는 통과했고 `npm run test:e2e`에서 실패했다. 원인과 고친 내용은 위 "제어 소켓 경로"에 있다.
   - `a6b55de` 실행의 첫 시도에서는 Intel 작업도 러너를 받지 못하고 취소됐다. Intel 러너도 늘 배정되는 것은 아니다.
   - 두 번째 시도에서 Node 24 작업이 모든 단계를 통과했다: 단위 테스트, 종단 간 테스트, 패키지 확인. macOS에서 통과한 첫 작업이다.
   - 같은 시도의 Node 22 작업은 `npm test`에서 실패했고, 그래서 종단 간 테스트는 돌지 않았다. 원인과 고친 내용은 위 "릴레이 단위 테스트의 시간"에 있다.
   - `485f138` 실행에서 Node 22 작업과 Node 24 작업이 모두 모든 단계를 통과했다. 두 작업의 로그에서 단위 66/66, 종단 간 30/30, 패키지 확인(파일 25개 묶음 설치, `raven --version`, `up`, `status`, `stop`)을 확인했다.
-- **실행 전체의 결과:** `a6b55de`까지의 다섯 실행은 모두 `failure`로 표시된다. 0.1.1 때의 push 실행 둘은 arm64 macOS 작업 때문이다. `9bb90b4`와 `a6b55de`의 실행에는 Intel macOS 작업의 실패가 있다. pull request 실행은 작업이 하나도 만들어지지 않은 채 `failure`로 끝났다. GitHub는 "워크플로 파일 문제일 가능성이 있다"고만 표시한다. 같은 워크플로 파일이 push 실행에서는 돌았고, 원인은 확인하지 않았다. `485f138` 실행 전체의 표시는 여기에 적지 않는다. 확인한 시점에 arm64 작업이 끝나지 않았다. 이 기록은 실행 전체의 표시가 아니라 작업별 결과를 근거로 삼는다.
+- **실행 전체의 결과:** 이 표의 실행은 모두 `failure`로 표시된다. 0.1.1 때의 push 실행 둘은 arm64 macOS 작업 때문이다. `9bb90b4`와 `a6b55de`의 실행에는 Intel macOS 작업의 실패가 있다. `485f138`과 `3aeacd7`의 실행은 Ubuntu, Windows, Intel macOS의 여섯 작업이 모두 성공했는데도 `failure`로 표시된다. arm64 작업 둘이 러너를 받지 못해 취소됐고, `continue-on-error`를 주었어도 이 취소가 실행을 실패로 만들었다. pull request 실행은 작업이 하나도 만들어지지 않은 채 `failure`로 끝났다. GitHub는 "워크플로 파일 문제일 가능성이 있다"고만 표시한다. 같은 워크플로 파일이 push 실행에서는 돌았고, 원인은 확인하지 않았다. 이 기록은 실행 전체의 표시가 아니라 작업별 결과를 근거로 삼는다.
 - **0.1.2에서 바꾼 것:**
   - Intel macOS 러너(`macos-15-intel`)를 행렬에 더했다. 이 작업이 통과해야 실행이 통과한다.
-  - arm64 macOS 작업은 행렬에 남기되 실행 전체를 실패로 만들지 않게 했다. 작업 자체의 결과는 그대로 보인다.
+  - arm64 macOS 작업은 행렬에 남기고 `continue-on-error`를 주었다. 실행 전체를 실패로 만들지 않게 하려는 것이었는데 그렇게 되지 않았다. 러너를 받지 못해 취소된 작업은 여전히 실행을 `failure`로 만든다(위 "실행 전체의 결과"). 작업 자체의 결과는 그대로 보인다.
   - 모든 작업이 테스트 뒤에 위 "패키지 확인"을 돌린다.
+
+### npm 배포와 설치 확인
+
+- **배포:** 0.1.2가 2026-12-18 03:13에 [`@sinsickworks/raven`](https://www.npmjs.com/package/@sinsickworks/raven)으로 배포됐고, `latest`가 0.1.2다.
+- **내용 대조:** 로그인 없이 레지스트리에서 받은 묶음(69,305바이트, 파일 25개)은 태그 `v0.1.2`의 커밋(`3aeacd7`)을 `npm pack`으로 묶은 것과 바이트 단위로 같았다. SHA-512가 같다.
+- **레지스트리에서 설치(Windows):** Node.js 24.22.2, 빈 캐시에서 설치했다. `raven --version`이 0.1.2였고, 라이브러리 내보내기, `init`, `up`, `status`가 됐다. MCP로는 초기화, 도구 목록(9개), `status` 도구 호출이 됐다.
+- **레지스트리에서 설치(Linux):** WSL2 Ubuntu, Node.js 22.21.1, 빈 캐시에서 설치했다. `raven --version`이 0.1.2였고 `init`이 됐다. 설치된 `src/ipc.js`의 SHA-512가 저장소의 것과 같았다.
+- **태그로 설치:** `npm install -g github:sinsickworks/raven-mcp#v0.1.2`를 Windows의 임시 prefix에 설치했다. 파일 25개가 놓였고 `raven --version`, `init`, `up`, `status`, `stop`이 됐다.
+- **범위:** 설치와 시작을 본 것이다. 테스트는 패키지에 들어 있지 않아서, 설치한 패키지로 테스트 전체를 돌린 것은 아니다. Linux에서는 버전과 `init`까지만 봤다. macOS에서는 설치해 보지 않았다.
 
 ### 검증하지 않은 범위(0.1.2)
 
@@ -170,8 +180,8 @@
   - Windows의 Node 22는 로컬에서 돌리지 않았다. CI에서는 `485f138`에서 통과했다.
 - **버전 혼합:** 위의 한 번뿐이고 Windows에서 했다. 0.1.0 노드와 0.1.2 노드, 버전이 섞인 재연결과 릴레이는 돌리지 않았다. 노드 사이의 형식을 다루는 파일(`src/frames.js`, `src/protocol.js`, `src/link.js`, `src/codes.js`)은 0.1.2에서 바뀌지 않았다. `src/ipc.js`는 유닉스 소켓의 경로와 남은 소켓 처리만 바뀌었고 핸드셰이크는 그대로다. 유닉스에서 이전 버전 노드를 그대로 둔 채 올리는 경우는 돌려 보지 않았다(위 "제어 소켓 경로"의 주의).
 - **설치:**
-  - npm 레지스트리에서 설치하는 경로. 0.1.2는 2026-12-18 03:13에 `@sinsickworks/raven`으로 배포됐다. 레지스트리의 메타데이터에서 `latest`가 0.1.2이고 파일이 25개이며, 무결성 값(integrity)이 태그 `v0.1.2`의 커밋(`3aeacd7`)을 `npm pack`으로 묶은 것과 같았다. 레지스트리에서 받아 설치해 돌린 기록은 여기에 없다. 설치를 확인한 것은 `npm pack` 묶음을 설치하는 경로와 아래의 GitHub 경로다.
-  - GitHub에서 설치하는 경로는 Windows에서만 확인했다. Node.js 24.22.2에서 GitHub의 커밋 `9bb90b4`와 `a6b55de`를 각각 임시 prefix에 `npm install -g`로 설치했다. 두 번 모두 설치된 파일 25개가 줄바꿈을 맞춘 뒤 저장소의 것과 같았고, `init`, `up`, `status`, `stop`이 됐다. 태그로 설치하는 명령(`github:sinsickworks/raven-mcp#v0.1.2`)도 같은 방식으로 한 번 설치했고, 파일 25개가 놓였으며 `raven --version`이 0.1.2였다. Windows가 아닌 곳에서는 해 보지 않았다.
+  - npm 레지스트리에서 설치하는 경로는 위 "npm 배포와 설치 확인"에 적은 범위까지 확인했다. macOS에서의 설치와, Linux에서 `init` 뒤의 동작은 확인하지 않았다.
+  - GitHub에서 설치하는 경로는 Windows에서만 확인했다. Node.js 24.22.2에서 GitHub의 커밋 `9bb90b4`와 `a6b55de`를 각각 임시 prefix에 `npm install -g`로 설치했다. 두 번 모두 설치된 파일 25개가 줄바꿈을 맞춘 뒤 저장소의 것과 같았고, `init`, `up`, `status`, `stop`이 됐다. 태그 `v0.1.2`로 설치한 것은 위 "npm 배포와 설치 확인"에 있다. Windows가 아닌 곳에서는 해 보지 않았다.
   - 에이전트 클라이언트 설정에서 `"command": "raven"`으로 띄우는 형태.
 - **장애 재현:** 4번은 파일에 상태를 만들어 넣어 확인했다. 쓰는 도중에 프로세스나 기계가 멈추는 경우를 실제로 일으켜 보지는 않았다.
 - **0.1.1의 "검증하지 않은 범위"** 가운데 제어 연결 이름, 릴레이, Windows의 파일 잠금, 장기 실행 항목은 그대로 남아 있다.
@@ -442,7 +452,7 @@
 2026-12-18(0.1.2) 기준이다.
 
 - **라이선스:** 저장소는 소유자가 GitHub에 `sinsickworks/raven-mcp`로, MIT 라이선스로 공개했다. 저작권자는 "신식수공업 (sinsickworks)"로 적혀 있다. 의존성 node-datachannel은 MPL-2.0이다.
-- **npm 배포:** 정해졌다. 패키지 이름은 `@sinsickworks/raven`이고, 0.1.2가 2026-12-18에 배포됐다(위 "검증하지 않은 범위(0.1.2)"의 설치 항목).
+- **npm 배포:** 정해졌다. 패키지 이름은 `@sinsickworks/raven`이고, 0.1.2가 2026-12-18에 배포됐다(위 0.1.2의 "npm 배포와 설치 확인").
 - **릴레이:** 지금은 각자 띄운다. 공개 릴레이를 둘지는 정하지 않았다.
 - **STUN 기본값:** 지금은 없다. 다른 네트워크 사이라면 사람이 지정해야 한다.
 - **TURN 지원:** 할지 말지.

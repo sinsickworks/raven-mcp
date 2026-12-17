@@ -26,7 +26,7 @@ The first version published to npm, as [`@sinsickworks/raven`](https://www.npmjs
 ### Added
 
 - [ROADMAP.md](ROADMAP.md) separates what is shipped from what is planned, and [CONTRIBUTING.md](CONTRIBUTING.md) says how to report problems and what documents may claim.
-- CI asks for an Intel macOS runner in the test matrix. The arm64 macOS jobs, which GitHub cancelled in both earlier runs because no runner was assigned, stay in the matrix and no longer fail the run. After the tests, every job packs the package, installs the tarball into an empty project and runs the installed command, library and node there.
+- CI asks for an Intel macOS runner in the test matrix. The arm64 macOS jobs, which GitHub cancelled in both earlier runs because no runner was assigned, stay in the matrix with `continue-on-error`, which was meant to keep them from failing the run. It did not: in the runs for `485f138` and `3aeacd7` the arm64 jobs were again cancelled before any step ran, and GitHub marked both runs as failed although the six jobs on Ubuntu, Windows and Intel macOS passed. After the tests, every job packs the package, installs the tarball into an empty project and runs the installed command, library and node there.
 
 ### Upgrading
 

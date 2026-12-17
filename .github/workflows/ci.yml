@@ -13,9 +13,11 @@ jobs:
     name: ${{ matrix.os }} / Node ${{ matrix.node }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
-    # macos-latest is arm64. In both earlier runs GitHub cancelled those jobs
-    # before any step ran, because no runner was assigned to them. They stay in
-    # the matrix so that their result is visible, but they do not fail the run.
+    # macos-latest is arm64. GitHub has cancelled those jobs before any step
+    # ran, because no runner was assigned to them. They stay in the matrix so
+    # that their result is visible. continue-on-error was meant to keep them
+    # from failing the run, but a job cancelled this way still marks the run as
+    # failed: seen at 485f138 and 3aeacd7, where every other job passed.
     # macos-15-intel is the macOS job that counts.
     continue-on-error: ${{ matrix.os == 'macos-latest' }}
     strategy:

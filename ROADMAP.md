@@ -27,6 +27,14 @@ What 0.1.x does not do is listed in the [README](README.md#limits-of-01). The mo
 
 ## Planned
 
+### First: find out why frames can arrive out of order
+
+A unit test that sends 60 frames of about 60 kB at once over one direct link sometimes receives them out of order. The cause is not known. See the known issue in the [README](README.md#limits-of-01) and the record in [VERIFICATION.ko.md](VERIFICATION.ko.md). This comes before the items below:
+
+- find the cause, and whether it lies in Raven's link code or below it;
+- find out whether a frame can also be lost, and whether ordinary message sizes and rates are affected;
+- fix it, or state exactly what the link guarantees, with a test that fails every time the order breaks.
+
 ### 1. Tests between two real machines
 
 Every run so far used one machine. Next is to run Raven between two physical machines and write down what happens, including what fails:

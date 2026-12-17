@@ -102,34 +102,43 @@ async function ownRelay(options) {
 }
 
 const boxId = () => randomBytes(10).toString('hex');
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-test('expired mailboxes give back their slots, though nobody polls them', async () => {
-  const r = await ownRelay({ ttlMs: 200, maxBoxes: 50 });
+test('expired mailboxes give back their slots, though nobody polls them', async t => {
+  // Filling 50 boxes over HTTP can take longer than the TTL on a busy runner.
+  // Move the clock across the expiry boundary only after filling the relay.
+  const ttlMs = 200;
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const r = await ownRelay({ ttlMs, maxBoxes: 50 });
   try {
     const first = [];
     for (let i = 0; i < 50; i += 1) first.push((await r.post(boxId(), 'x')).status);
     assert.deepEqual([...new Set(first)], [202]);
+    now += ttlMs - 1;
     const full = await r.post(boxId(), 'x');
     assert.equal(full.status, 503, 'the box limit still holds while the blobs are fresh');
     assert.deepEqual(await full.json(), { error: 'full' });
-    await sleep(400);
+    now += 1;
     assert.equal((await r.post(boxId(), 'x')).status, 202, 'a new box after every blob expired');
   } finally {
     await r.close();
   }
 });
 
-test('the bytes a relay keeps are bounded', async () => {
-  const r = await ownRelay({ ttlMs: 300, maxBlob: 1024, maxBytes: 3000 });
+test('the bytes a relay keeps are bounded', async t => {
+  const ttlMs = 300;
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const r = await ownRelay({ ttlMs, maxBlob: 1024, maxBytes: 3000 });
   try {
-    for (let i = 0; i < 3; i += 1) assert.equal((await r.post(boxId(), 'y'.repeat(1000))).status, 202);
+    for (const id of [B.id, boxId(), boxId()]) assert.equal((await r.post(id, 'y'.repeat(1000))).status, 202);
+    now += ttlMs - 1;
     const full = await r.post(boxId(), 'y'.repeat(1000));
     assert.equal(full.status, 503);
     assert.deepEqual(await full.json(), { error: 'full' });
     assert.equal((await r.post(B.id, 'y'.repeat(1000))).status, 503, 'an existing box too');
     assert.equal((await r.post(boxId(), 'small')).status, 503);
-    await sleep(400);
+    now += 1;
     assert.equal((await r.post(B.id, 'y'.repeat(1000))).status, 202, 'room again once they expired');
     assert.deepEqual((await (await r.get(B.id, busan)).json()).blobs, ['y'.repeat(1000)]);
     for (let i = 0; i < 3; i += 1) assert.equal((await r.post(boxId(), 'y'.repeat(1000))).status, 202, 'taking a box frees its bytes');

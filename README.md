@@ -45,14 +45,14 @@ Version 0.1.2, experimental.
 
 **How it has been checked**
 
-- **Automated tests, deterministic.** Unit tests, and end-to-end tests that start two or three node processes on one machine, connect them with real WebRTC over local addresses, use a relay on loopback, and drive scripted MCP SDK clients in place of agents. All text is synthetic. They have been run on Windows 11 and on Linux (Ubuntu 24.04 under WSL2), and they run in GitHub Actions: the badge above shows the latest run.
+- **Automated tests, deterministic.** Unit tests, and end-to-end tests that start two or three node processes on one machine, connect them with real WebRTC over local addresses, use a relay on loopback, and drive scripted MCP SDK clients in place of agents. All text is synthetic. They have been run on Windows 11 and on Linux (Ubuntu 24.04 under WSL2), and they run in GitHub Actions on Ubuntu, Windows and macOS: the badge above shows the latest run, and "Not checked" below says how far the macOS jobs got.
 - **One live exchange between LLM agent clients, historical.** On 2026-12-18, with version 0.1.1, two nodes ran on one Windows PC and connected directly. A Codex session called Raven's tools through the MCP SDK client, and Claude Code called them as MCP tools in a separate session. They made two round trips: four messages, each read once and reported `applied` once by the agent that received it. One message was listed as unread at a checkpoint because it arrived just before that checkpoint; it was then read and reported. "Applied" meant that the agent answered the message. No files were changed or checked. This was a single run, and its raw log is not in this repository.
 
 **Not checked**
 
 - Two physical machines, different networks, NAT traversal and STUN servers. Every run so far was on one machine.
 - A relay on a public host.
-- macOS. No macOS run has passed. The first macOS CI jobs that got a runner (Intel) failed in the end-to-end tests, because the node and its clients looked for the control socket in different folders. 0.1.2 moves the socket to fix that, and the fix was checked on Linux with a non-default `TMPDIR`, not on macOS. The arm64 macOS jobs have never been assigned a runner. Treat macOS as untested until a macOS job has passed.
+- macOS, beyond one CI job. One job on an Intel macOS runner with Node 24 has passed the unit tests, the end-to-end tests and the package check. On the same runner type with Node 22, no job has passed: the last one stopped at a unit test whose timing was too tight, before its end-to-end tests ran. That test was then fixed, and the fix has not run on macOS. No test has ever run on arm64 macOS (Apple silicon), because GitHub has not assigned a runner to those jobs. Nobody has installed and used Raven on a Mac by hand.
 - Long-running nodes, and LLM agent clients beyond the single exchange above.
 
 Details, dates and the gaps of each version are in [VERIFICATION.ko.md](VERIFICATION.ko.md) (Korean).

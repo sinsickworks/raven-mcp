@@ -8,14 +8,14 @@ Raven은 서로 다른 기계의 AI 에이전트가 변경을 직접 주고받�
 
 - **확인한 것:** 자동 테스트입니다. 한 기계에서 노드 프로세스 두세 개를 띄워 Windows 11과 Linux(WSL2의 Ubuntu 24.04)에서 돌렸습니다. 에이전트 자리는 스크립트로 움직이는 MCP SDK 클라이언트가 맡습니다.
 - **실제 에이전트 클라이언트:** 한 번의 기록이 있습니다. 2026년 12월 18일, 0.1.1로, Windows PC 한 대에서 Codex 세션과 Claude Code가 2회 왕복(메시지 4건)했습니다. 자동 테스트와는 별개이고, 자세한 내용은 [VERIFICATION.ko.md](VERIFICATION.ko.md)에 있습니다.
-- **확인하지 않은 것:** 서로 다른 기계·네트워크 사이(NAT, STUN), 공개 호스트의 릴레이, macOS입니다.
+- **확인하지 않은 것:** 서로 다른 기계·네트워크 사이(NAT, STUN)와 공개 호스트의 릴레이입니다. macOS는 CI 작업 하나(Intel 러너, Node 24)가 자동 테스트를 통과한 것이 전부입니다. Apple 실리콘(arm64)에서는 테스트가 돈 적이 없고, 실제 Mac에 설치해 써 본 적도 없습니다.
 
 바뀐 점은 [CHANGELOG.md](CHANGELOG.md)에, 앞으로 할 일은 [ROADMAP.md](ROADMAP.md)에 있습니다.
 
 ## 1. 준비
 
 - Node.js 22 이상과 npm. Node 22와 24에서 검증했습니다.
-- WebRTC는 `node-datachannel`(libdatachannel)의 미리 빌드된 바이너리를 씁니다. Windows x64·arm64, macOS x64·arm64, Linux x64·arm64(glibc·musl)용이 있습니다. 이 가운데 실제로 돌려 본 것은 Windows x64와 Linux x64입니다.
+- WebRTC는 `node-datachannel`(libdatachannel)의 미리 빌드된 바이너리를 씁니다. Windows x64·arm64, macOS x64·arm64, Linux x64·arm64(glibc·musl)용이 있습니다. 이 가운데 실제로 돌려 본 것은 Windows x64와 Linux x64이고, macOS x64는 CI 작업 하나에서만 돌았습니다.
 
 설치 방법은 세 가지입니다.
 

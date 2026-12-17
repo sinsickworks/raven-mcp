@@ -16,9 +16,8 @@
 // Both sides give up on a handshake that has not finished within five seconds.
 
 import { createHash, createHmac } from 'node:crypto';
-import { existsSync, unlinkSync } from 'node:fs';
+import { lstatSync, unlinkSync } from 'node:fs';
 import net from 'node:net';
-import os from 'node:os';
 import path from 'node:path';
 import { b64u, randomId, sameText } from './identity.js';
 import { Store } from './store.js';
@@ -35,7 +34,9 @@ export function controlPath(home) {
   const resolved = path.resolve(home);
   const key = process.platform === 'win32' ? resolved.toLowerCase() : resolved;
   const hash = createHash('sha256').update(key).digest('hex').slice(0, 16);
-  return process.platform === 'win32' ? `\\\\.\\pipe\\raven-${hash}` : path.join(os.tmpdir(), `raven-${hash}.sock`);
+  // The MCP SDK can omit TMPDIR even when the shell running the node sets it.
+  // Keep the socket short and independent of the launcher's environment.
+  return process.platform === 'win32' ? `\\\\.\\pipe\\raven-${hash}` : `/tmp/raven-${hash}.sock`;
 }
 
 function lines(socket, onLine) {
@@ -139,15 +140,20 @@ export async function serveControl(home, token, handlers, { handshakeMs = HANDSH
     });
   });
   const where = controlPath(home);
-  if (process.platform !== 'win32' && existsSync(where)) {
-    // A socket file left by a node that crashed: remove it only if nobody answers.
-    const alive = await new Promise(resolve => {
+  const prior = process.platform !== 'win32' && lstatSync(where, { throwIfNoEntry: false });
+  if (prior) {
+    // Only reclaim an abandoned socket owned by this user.
+    if (!prior.isSocket() || prior.uid !== process.getuid()) throw new Error('The Raven control socket path is occupied.');
+    const state = await new Promise(resolve => {
       const probe = net.connect(where);
-      probe.once('connect', () => { probe.destroy(); resolve(true); });
-      probe.once('error', () => resolve(false));
+      probe.once('connect', () => { probe.destroy(); resolve('active'); });
+      probe.once('error', error => resolve(error.code));
     });
-    if (alive) throw new Error('A Raven node is already running for this home.');
-    unlinkSync(where);
+    if (state === 'active') throw new Error('A Raven node is already running for this home.');
+    if (state === 'ECONNREFUSED') {
+      const current = lstatSync(where, { throwIfNoEntry: false });
+      if (current && current.dev === prior.dev && current.ino === prior.ino) unlinkSync(where);
+    } else if (state !== 'ENOENT') throw new Error('Cannot check the Raven control socket.');
   }
   await new Promise((resolve, reject) => {
     server.once('error', error => reject(error.code === 'EADDRINUSE'

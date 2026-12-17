@@ -17,6 +17,8 @@ The first version prepared for npm, as `@sinsickworks/raven`. The command is sti
 
 - A received change could stay invisible to the agent. If the node stopped after it stored the change's text and before it logged the arrival, the change was in `changes.jsonl` but never reached the inbox, and when the sender sent it again it was counted as a duplicate. The node now records the missing arrival when it starts, or when the change arrives again.
 - A log entry could be lost after an interrupted write. If the last line of `changes.jsonl` or `evidence.jsonl` was incomplete, the next entry was appended to the same line and neither could be read. New entries now start on their own line.
+- On macOS, and on any Unix system where `TMPDIR` is set, a command or an agent could report that the node was not running while it was. The node kept its control socket in its own temporary folder, and each client looked in its own. The two differ when one process has `TMPDIR` and the other does not, and an agent client that starts `raven mcp` with the MCP SDK's default environment passes no `TMPDIR`. The socket is now always `/tmp/raven-<hash>.sock` on Unix. Windows is unchanged. The first macOS CI jobs that got a runner found this: their end-to-end tests failed on it.
+- On Unix, a starting node removes what is left at its control socket path only if that is a socket, belongs to the same user and refuses connections. Any other file there is left alone, and the node does not start.
 
 ### Added
 
@@ -26,6 +28,7 @@ The first version prepared for npm, as `@sinsickworks/raven`. The command is sti
 ### Upgrading
 
 - Stop the node with `raven stop` before you install 0.1.2, and restart agent clients afterwards, so that the CLI, the MCP adapter and the node are the same version.
+- On macOS and other Unix systems this order matters, because the control socket moved. Stop the old node with the version that started it, from the same environment that started it (the same shell or service, so the same `TMPDIR`), and only then install 0.1.2. Where the old node's temporary folder is not `/tmp`, the new command looks in `/tmp`, reports that no node is running and cannot stop it. End the old process by hand in that case, for example with Ctrl+C in its terminal. Do not run `raven up` while the old node is still running: two nodes would write to the same home. This applies to 0.1.1 and earlier, and to a 0.1.2 installed from GitHub at commit `9bb90b4`. Windows is not affected.
 - If you installed an earlier version from GitHub, remove it first with `npm uninstall raven-mcp` (add `-g` for a global install). Both packages install a command named `raven`.
 - An agent that called `apply` or `skip` without calling `inbox` in the same session now gets an error. Call `inbox` at the start of every session.
 - The format between nodes and the local control handshake did not change in this version. One 0.1.1 node and one 0.1.2 node were paired once on one Windows machine: a change in each direction arrived, was read and was reported applied once. A 0.1.1 peer still records an apply report for a change that its agent did not read, and the 0.1.2 sender judged that change `pending / applied-without-read`.

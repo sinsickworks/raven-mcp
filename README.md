@@ -52,7 +52,7 @@ Version 0.1.2, experimental.
 
 - Two physical machines, different networks, NAT traversal and STUN servers. Every run so far was on one machine.
 - A relay on a public host.
-- macOS. In both earlier CI runs GitHub cancelled the macOS jobs before any step ran, because no arm64 macOS runner was assigned. CI now also asks for an Intel macOS runner. Treat macOS as untested until a macOS job has passed.
+- macOS. No macOS run has passed. The first macOS CI jobs that got a runner (Intel) failed in the end-to-end tests, because the node and its clients looked for the control socket in different folders. 0.1.2 moves the socket to fix that, and the fix was checked on Linux with a non-default `TMPDIR`, not on macOS. The arm64 macOS jobs have never been assigned a runner. Treat macOS as untested until a macOS job has passed.
 - Long-running nodes, and LLM agent clients beyond the single exchange above.
 
 Details, dates and the gaps of each version are in [VERIFICATION.ko.md](VERIFICATION.ko.md) (Korean).

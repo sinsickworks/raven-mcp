@@ -183,5 +183,6 @@ import { connectControl, EXIT } from '@sinsickworks/raven';
 | `could not prove that it is this Raven node` | 노드의 제어 연결 이름에서 답한 것이 이 노드라는 것을 증명하지 못했습니다. 다른 프로그램이 그 이름을 차지했거나, 노드가 다른 폴더에서 또는 0.1.0으로 실행 중입니다. 비밀은 보내지 않았습니다. 그 프로세스를 끝내고 `raven up`으로 다시 띄웁니다. |
 | `did not finish within 5 seconds` | 노드가 바빠서 답하지 못했거나, 다른 프로그램이 그 자리에서 답하지 않고 있습니다. 비밀은 보내지 않았습니다. 다시 해 보고, 계속되면 노드 프로세스와 그 자리를 차지했을 수 있는 프로그램을 끝낸 뒤 `raven up`으로 다시 띄웁니다. |
 | 0.1.0에서 올린 뒤 `could not prove` 또는 `A Raven node is already running for this home` | 0.1.0 노드가 아직 돌고 있습니다. 새 버전의 `raven stop`으로는 멈출 수 없습니다. `raven up`을 실행한 터미널에서 Ctrl+C로 끝내거나 그 프로세스를 끝낸 뒤 다시 `raven up`합니다. 올리기 전에 `raven stop`으로 멈추면 이 문제가 생기지 않습니다. 에이전트 클라이언트가 이미 띄운 0.1.0 `raven mcp`는 `refused this agent`라고 알리므로 에이전트 클라이언트도 다시 시작합니다. |
+| macOS·Linux에서 0.1.2로 올린 뒤, 노드가 돌고 있는데 `The Raven node is not running` | 이전 버전 노드는 제어 소켓을 자기 임시 폴더(`TMPDIR`)에 두었고, 0.1.2는 `/tmp`에서 찾습니다. 이전 노드가 아직 돌고 있으면 새 명령은 그 노드를 찾지 못합니다. `raven up`을 다시 실행하지 말고, 이전 노드를 띄운 터미널에서 Ctrl+C로 끝내거나 그 프로세스를 끝낸 뒤 `raven up`합니다. 올리기 전에, 노드를 띄운 그 환경에서 `raven stop`으로 멈추면 이 문제가 생기지 않습니다. Windows는 해당하지 않습니다. |
 | 버전을 올린 뒤 동작이 이상함 | CLI, MCP 어댑터, 노드는 같은 버전이어야 합니다. `raven stop`으로 노드를 멈추고, 설치한 뒤 `raven up`과 에이전트 클라이언트를 다시 시작합니다. |
 | 판정이 계속 pending | `raven why <상대> --detail`로 어느 단계에서 멈췄는지 봅니다. 상대 에이전트가 `inbox`, `apply`, `checkpoint`를 부르는지 확인합니다. |

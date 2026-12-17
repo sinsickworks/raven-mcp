@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHmac } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { after, test } from 'node:test';
@@ -41,6 +41,38 @@ async function serve(store, options) {
   }, options);
   return { server, seen };
 }
+
+test('clients find the same running node when the MCP launcher omits TMPDIR', async () => {
+  const store = newHome();
+  const original = process.env.TMPDIR;
+  let active;
+  let client;
+  try {
+    process.env.TMPDIR = store.home;
+    active = await serve(store);
+    delete process.env.TMPDIR;
+    client = await connectControl(store.home, 'agent');
+    assert.equal(client.info.role, 'agent');
+    assert.deepEqual(await client.call('ping'), { role: 'agent', method: 'ping' });
+  } finally {
+    if (original === undefined) delete process.env.TMPDIR;
+    else process.env.TMPDIR = original;
+    client?.close();
+    await active?.server.close();
+  }
+});
+
+test('an ordinary file at the Unix socket path is left alone', { skip: process.platform === 'win32' }, async () => {
+  const store = newHome();
+  const where = controlPath(store.home);
+  writeFileSync(where, 'existing file', { flag: 'wx', mode: 0o600 });
+  try {
+    await assert.rejects(serve(store), /path is occupied/);
+    assert.equal(readFileSync(where, 'utf8'), 'existing file');
+  } finally {
+    rmSync(where, { force: true });
+  }
+});
 
 /** A client that writes the wire format by hand. next() is null once the connection is closed. */
 function raw(store) {

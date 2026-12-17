@@ -174,7 +174,7 @@ export function createRavenServer(session) {
 
   server.registerTool('apply', {
     title: 'Mark a change applied',
-    description: 'Records that you acted on a received change. Call it once per change, after the work is done. The sender sees it.',
+    description: 'Report that you acted on a change read through inbox in this session. Call once after doing the work. Raven does not independently verify the result.',
     inputSchema: z.strictObject({ id: ChangeId }),
     annotations: RECORDS
   }, async args => guarded(session, async () => {
@@ -184,7 +184,7 @@ export function createRavenServer(session) {
 
   server.registerTool('skip', {
     title: 'Skip a change',
-    description: 'Records that you deliberately did not act on a received change, with a short reason. The sender sees it.',
+    description: 'Give a short reason for skipping a change read through inbox in this session.',
     inputSchema: z.strictObject({
       id: ChangeId,
       reason: z.string().regex(REASON).describe('One short lowercase word or phrase with dashes: duplicate, not-relevant, superseded, unsafe.')

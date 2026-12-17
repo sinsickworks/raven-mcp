@@ -8,14 +8,13 @@
 //   node scripts/repeat.js 25
 
 import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { ROOT } from './cluster.js';
 
 const versionOf = name => JSON.parse(readFileSync(path.join(ROOT, ...(name === '.' ? [] : ['node_modules', ...name.split('/')]), 'package.json'), 'utf8')).version;
 const runs = Number(process.argv[2] ?? 10);
-const work = path.join(ROOT, 'test-results', `repeat-${process.pid}`);
 
 const EXPECTED = {
   'seoul#1': { before: null, after: ['pass', 'applied'] },
@@ -58,7 +57,8 @@ function deviations(summary) {
   return found;
 }
 
-mkdirSync(work, { recursive: true });
+mkdirSync(path.join(ROOT, 'test-results'), { recursive: true });
+const work = mkdtempSync(path.join(ROOT, 'test-results', 'repeat-'));
 const results = [];
 for (let i = 1; i <= runs; i += 1) {
   const result = await demo(path.join(work, `run-${i}`));

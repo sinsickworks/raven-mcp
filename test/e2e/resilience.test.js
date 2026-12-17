@@ -1,6 +1,8 @@
 // Peers that go away: offline, a lost receipt, a node restart. Reconnection is
 // by hand here (codes, no relay); the relay test covers automatic reconnection.
 import assert from 'node:assert/strict';
+import { appendFileSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { delivery, fixedSession, linkState, settle, task, testCluster, untilUnread, untilVerdict } from '../helpers/e2e.js';
 
@@ -89,4 +91,26 @@ test('a node restart ends the agent session, returns what it read but did not ha
   await b.must('checkpoint');
   assert.equal((await untilVerdict(a, 'seoul#3', 'applied')).status, 'pass');
   await b.close();
+});
+
+test('a durable body without its arrival record survives restart and redelivery once', async () => {
+  await busan.stop();
+  await settle(async () => (await linkState(seoul, 'busan'))?.state === 'down', 'offline');
+  const { id } = (await a.must('send', task(4))).data;
+  // Reconstruct a stop between the two appends using only this test node's files.
+  const file = path.join(busan.home, 'changes.jsonl');
+  const prior = JSON.parse(readFileSync(file, 'utf8').split('\n')[0]);
+  const saved = { ...prior, ...task(4), id, seq: 4, received: Date.now() };
+  appendFileSync(file, JSON.stringify(saved) + '\n');
+  appendFileSync(path.join(busan.home, 'evidence.jsonl'), '{"kind":"arri');
+  await busan.start();
+  await untilUnread(busan, 1);
+  await cluster.reconnect(seoul, busan);
+  const b = await busan.agent();
+  assert.deepEqual(await fixedSession(b), [id]);
+  assert.equal((await untilVerdict(a, id, 'applied')).counts.applied, 1);
+  await b.close();
+  await busan.restart();
+  await untilUnread(busan, 0);
+  assert.equal(readFileSync(file, 'utf8').trim().split('\n').filter(s => JSON.parse(s).id === id).length, 1);
 });

@@ -64,6 +64,9 @@ test('the session-restart bug: arrived, never read, checkpointed; failed with it
 
   const why = await a.must('why_not_applied', { peer: 'busan' });
   assert.equal(why.data.status, 'fail');
+  const recent = await a.must('why_not_applied', { peer: 'busan', since: 'last_session' });
+  assert.equal(recent.data.status, 'fail');
+  assert.deepEqual(recent.data.findings.map(d => d.id), ['seoul#2']);
   for (const line of [
     'seoul → busan   seoul#2   link 1   connected',
     '        sent ✓   arrived ✓   read 0   applied 0   at busan\'s checkpoint',
@@ -112,8 +115,16 @@ test('applied twice fails, read and left unhandled fails, skipped with a reason 
   for (const n of [6, 7, 8]) await a.must('send', task(n));
   await untilUnread(busan, 3);
   const b = await busan.agent();
+  const premature = await b.call('apply', { id: 'seoul#6' });
+  assert.equal(premature.ok, false);
+  assert.match(premature.text, /inbox in this session/);
   const inbox = await b.must('inbox');
   assert.deepEqual(inbox.data.changes.map(change => change.id), ['seoul#6', 'seoul#7', 'seoul#8']);
+  const other = await busan.agent();
+  const wrongSession = await other.call('skip', { id: 'seoul#8', reason: 'superseded' });
+  assert.equal(wrongSession.ok, false);
+  assert.match(wrongSession.text, /inbox in this session/);
+  await other.close();
   await b.must('apply', { id: 'seoul#6' });
   const second = await b.must('apply', { id: 'seoul#6' });
   assert.match(second.text, /already applied/);

@@ -5,10 +5,10 @@
 // the fix, and a resend after a lost receipt, then compares before and after.
 //
 //   npm run demo                 (homes in the system temp folder, removed after)
-//   node scripts/demo.js --dir <folder> --keep --ascii
+//   node scripts/demo.js --dir <new-folder> --keep --ascii
 //   node scripts/demo.js --json      (a summary for scripts/repeat.js)
 
-import { mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -18,7 +18,17 @@ import { Cluster } from './cluster.js';
 
 const { values } = parseArgs({ options: { dir: { type: 'string' }, keep: { type: 'boolean' }, ascii: { type: 'boolean' }, json: { type: 'boolean' } } });
 const ascii = Boolean(values.ascii);
-const dir = values.dir ? path.resolve(values.dir) : mkdtempSync(path.join(os.tmpdir(), 'raven-demo-'));
+// Cluster.close removes the entire working directory. Only give it a directory
+// we created exclusively for this run, including when the user passes --keep.
+const dir = values.dir === undefined ? mkdtempSync(path.join(os.tmpdir(), 'raven-demo-')) : path.resolve(values.dir);
+if (values.dir !== undefined) {
+  try {
+    mkdirSync(dir, { mode: 0o700 });
+  } catch (error) {
+    process.stderr.write(`Cannot create demo directory (${error.code}). Use a new --dir path under an existing directory.\n`);
+    process.exit(1);
+  }
+}
 const started = Date.now();
 const say = (text = '') => !values.json && process.stdout.write(`${text}\n`);
 const summary = { schema: 'raven.demo/1', links: {}, deliveries: [] };

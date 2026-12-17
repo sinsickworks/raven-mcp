@@ -64,10 +64,12 @@ function readJson(file, fallback) {
   return JSON.parse(readFileSync(file, 'utf8'));
 }
 
-function readLines(file) {
+function readLines(file, unterminated) {
   if (!existsSync(file)) return [];
+  const contents = readFileSync(file, 'utf8');
+  if (contents && !contents.endsWith('\n')) unterminated.add(file);
   const out = [];
-  for (const line of readFileSync(file, 'utf8').split('\n')) {
+  for (const line of contents.split('\n')) {
     if (!line.trim()) continue;
     try {
       out.push(JSON.parse(line));
@@ -79,6 +81,8 @@ function readLines(file) {
 }
 
 export class Store {
+  #unterminated = new Set();
+
   constructor(home) {
     this.home = path.resolve(home);
     this.file = name => path.join(this.home, name);
@@ -102,13 +106,14 @@ export class Store {
 
   load() {
     if (!this.exists()) throw new Error(`No Raven node in ${this.home}. Run "raven init --label <name>" first.`);
+    this.#unterminated.clear();
     return {
       identity: readJson(this.file('identity.json')),
       config: readJson(this.file('config.json'), { relay: null, stun: [] }),
       peers: readJson(this.file('peers.json'), { peers: [] }).peers,
       state: readJson(this.file('state.json'), { seq: 0, sessionGen: 0, linkGen: {} }),
-      changes: readLines(this.file('changes.jsonl')),
-      evidence: readLines(this.file('evidence.jsonl'))
+      changes: readLines(this.file('changes.jsonl'), this.#unterminated),
+      evidence: readLines(this.file('evidence.jsonl'), this.#unterminated)
     };
   }
 
@@ -119,6 +124,16 @@ export class Store {
   saveConfig(config) { writeJson(this.file('config.json'), config); }
   savePeers(peers) { writeJson(this.file('peers.json'), { peers }); }
   saveState(state) { writeJson(this.file('state.json'), state); }
-  appendChange(change) { appendFileSync(this.file('changes.jsonl'), `${JSON.stringify(change)}\n`); }
-  appendEvidence(event) { appendFileSync(this.file('evidence.jsonl'), `${JSON.stringify(event)}\n`); }
+  // Separate a final line left by a stopped writer from the next record. A
+  // read-only load (e.g. raven config) must never edit a running node's logs.
+  #append(name, value) {
+    const file = this.file(name);
+    const line = JSON.stringify(value);
+    const prefix = this.#unterminated.has(file) ? '\n' : '';
+    this.#unterminated.add(file);
+    appendFileSync(file, `${prefix}${line}\n`, { mode: 0o600 });
+    this.#unterminated.delete(file);
+  }
+  appendChange(change) { this.#append('changes.jsonl', change); }
+  appendEvidence(event) { this.#append('evidence.jsonl', event); }
 }

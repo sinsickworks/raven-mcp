@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.1.2
+
+The first version prepared for npm, as `@sinsickworks/raven`. The command is still `raven`.
+
+### Changed
+
+- The package is now named `@sinsickworks/raven`. Before, it was `raven-mcp`, was marked private and could only be installed from GitHub. Import the library from `@sinsickworks/raven`.
+- `apply` and `skip` are refused for a change that the same agent session did not read through `inbox` first. The error says to read the change through `inbox` in this session. Before, the report was recorded with a warning. They are also refused for a change from a peer that was forgotten.
+- A change with an apply report and no read receipt before it is judged `pending / applied-without-read`. Before, it was `pass / applied` with a warning. A sync replays recent history only, so the read can be missing from what the sender received, and one apply report alone does not show that an agent read the request.
+- `raven why <peer> --since last_link` and `--since last_session` now include every change that a checkpoint after that point lists as unread or unhandled, also when the change itself is older. Before, a change that was sent earlier and then left unread could be missing from the recent view. For `last_session`, the peer's own event order decides what belongs to its latest session, so a replayed older checkpoint is not counted.
+- The command's help text, the MCP tool descriptions and the documents no longer say that Raven shows a change was applied. An `applied` record is the receiving agent's report, and Raven does not check the work behind it.
+- `npm run demo -- --dir <folder>` needs a folder that does not exist yet, inside an existing one, also with `--keep`. The demo removes its working folder when it ends without `--keep`, so it no longer accepts a folder that was already there.
+
+### Fixed
+
+- A received change could stay invisible to the agent. If the node stopped after it stored the change's text and before it logged the arrival, the change was in `changes.jsonl` but never reached the inbox, and when the sender sent it again it was counted as a duplicate. The node now records the missing arrival when it starts, or when the change arrives again.
+- A log entry could be lost after an interrupted write. If the last line of `changes.jsonl` or `evidence.jsonl` was incomplete, the next entry was appended to the same line and neither could be read. New entries now start on their own line.
+
+### Added
+
+- [ROADMAP.md](ROADMAP.md) separates what is shipped from what is planned, and [CONTRIBUTING.md](CONTRIBUTING.md) says how to report problems and what documents may claim.
+- CI asks for an Intel macOS runner in the test matrix. The arm64 macOS jobs, which GitHub cancelled in both earlier runs because no runner was assigned, stay in the matrix and no longer fail the run. After the tests, every job packs the package, installs the tarball into an empty project and runs the installed command, library and node there.
+
+### Upgrading
+
+- Stop the node with `raven stop` before you install 0.1.2, and restart agent clients afterwards, so that the CLI, the MCP adapter and the node are the same version.
+- If you installed an earlier version from GitHub, remove it first with `npm uninstall raven-mcp` (add `-g` for a global install). Both packages install a command named `raven`.
+- An agent that called `apply` or `skip` without calling `inbox` in the same session now gets an error. Call `inbox` at the start of every session.
+- The format between nodes and the local control handshake did not change in this version. One 0.1.1 node and one 0.1.2 node were paired once on one Windows machine: a change in each direction arrived, was read and was reported applied once. A 0.1.1 peer still records an apply report for a change that its agent did not read, and the 0.1.2 sender judged that change `pending / applied-without-read`.
+
 ## 0.1.1
 
 ### Fixed

@@ -2,6 +2,119 @@
 
 버전마다 무엇을 어떻게 돌렸는지 날짜와 함께 남긴다. 최근 기록이 위에 있다. 시각은 한국 시간(KST)이다.
 
+기록은 두 가지로 나누어 적는다. **자동 테스트**는 정해진 대로 움직이는 스크립트가 에이전트 자리를 맡아 되풀이할 수 있는 실행이다. **실제 에이전트 클라이언트 실행**은 언어 모델이 움직이는 클라이언트가 도구를 부른 실행이고, 있었던 일의 기록일 뿐 되풀이를 보장하지 않는다. 한쪽이 다른 쪽을 대신하지 않는다.
+
+## 0.1.2 (2026-12-18)
+
+### 자동 테스트
+
+**환경**
+- **기계:** 한 대다. Windows 11 Pro(10.0.26300, x64)와, 같은 기계의 WSL2에 있는 Linux(Ubuntu 24.04, 커널 5.15)에서 돌렸다.
+- **런타임:** Windows는 Node.js 24.22.2(npm 11.19.1), Linux는 Node.js 24.11.1(npm 11.6.2)과 Node.js 22.21.1(npm 10.9.4)
+- **의존성:** 0.1.1과 같다.
+- **대상:** 0.1.2 릴리스 커밋에 들어간 작업 폴더의 내용이다. 커밋하기 전에 돌렸으므로 커밋 ID는 적지 않는다.
+- **방식:** 0.1.1과 같다. 기계 한 대에서 노드를 별도 프로세스와 별도 폴더로 띄웠고, 실제 WebRTC를 호스트 후보만으로 맺었다. 릴레이는 루프백에서 띄웠고, 에이전트는 스크립트로 움직이는 공식 MCP SDK 클라이언트가 대신했다. 본문은 모두 합성 데이터다. 의존성을 설치할 때만 npm 레지스트리에 접속했다.
+
+**결과**
+
+| 환경 | 단위 `npm test` | 종단 간 `npm run test:e2e` | 데모 `npm run demo` | 패키지 확인 |
+| --- | --- | --- | --- | --- |
+| Windows · Node 24.22.2 · 작업 폴더 | 64/64 · 5.9초 | 30/30 · 87초 | PASS · 7.8초 | 통과 |
+| Linux · Node 24.11.1 · 새 폴더에 `npm ci` | 64/64 · 5.1초 | 30/30 · 48초 | PASS · 3.6초 | 통과 |
+| Linux · Node 22.21.1 · 새 폴더에 `npm ci` | 64/64 · 5.1초 | 30/30 · 48초 | 3 pass · 4.2초 | 돌리지 않음 |
+
+- **Windows:** 문서와 CI를 합치기 전에 한 번 더 돌렸고 그때도 통과했다(단위 64/64 · 6.0초, 종단 간 30/30 · 97초, 새 `--dir`을 준 데모 PASS · 7.8초). 표의 값은 합친 뒤의 실행이다.
+- **Linux:** 두 줄 모두 WSL2 안의 별도 폴더에서 `npm ci`로 설치해 돌렸다. `git clone`으로 받은 것은 아니다. Node 24.11.1 줄은 작업 폴더의 파일을 `.git`과 `node_modules` 없이 새 폴더로 옮긴 것이다. Node 22.21.1 줄은 문서와 CI를 합치기 전의 실행이다.
+- **데모:** `PASS · 0 fail · 3 pass · 0 pending`이었다. 시간은 데모가 잰 값이다.
+- **패키지 확인** `node .github/scripts/package-smoke.mjs`: 배포하지 않고 설치 경로를 본다.
+  - `npm pack`으로 만든 묶음(`@sinsickworks/raven@0.1.2`, 파일 25개)을 빈 프로젝트에 설치했다.
+  - 그 프로젝트에서 `npx --no-install raven --version`이 0.1.2였다.
+  - `import('@sinsickworks/raven')`에서 `connectControl`, `RavenNode`, `createRelay`, `judge`, `whyNotApplied`, `EXIT`를 찾았다.
+  - 설치된 패키지의 `raven init`, `raven up`, `raven status --json`, `raven stop`이 차례로 됐고, 노드는 종료 코드 0으로 끝났다.
+  - 묶음에 `test/`, `scripts/`, `evidence/`가 들어 있지 않은 것도 확인한다.
+- **돌리지 않은 것:** `npm run repeat`은 0.1.2로 다시 돌리지 않았다. `evidence/repeat.md`와 `evidence/repeat.json`은 0.1.1 때의 기록 그대로다.
+
+**버전 혼합(0.1.1 노드와 0.1.2 노드, 한 번)**
+- **환경:** 2026-12-18, Windows 11, Node.js 24.22.2, 기계 한 대. 0.1.1은 태그 `v0.1.1`의 `git archive`로 꺼낸 깨끗한 사본이고, 0.1.2는 릴리스 후보다. 두 노드는 별도 프로세스와 별도 폴더로 띄웠다.
+- **짝짓기:** CLI의 코드로 WebRTC 짝을 지었고, 안전 번호가 같았다.
+- **주고받기:** 에이전트 자리는 MCP SDK 클라이언트가 맡았다. 합성 메시지를 방향마다 하나씩 보냈다. 둘 다 도착했고, 읽혔고, 반영 보고가 한 번씩 왔다.
+- **읽지 않은 반영 보고:** 세 번째 메시지를 0.1.2에서 0.1.1로 보내고, 0.1.1 쪽에서 `inbox` 없이 `apply`를 불렀다. 0.1.1은 그것을 기록했고, 0.1.2 쪽 판정은 기대대로 `pending / applied-without-read`였다.
+- **범위:** 한 번의 실행이다. 재연결, 릴레이, 큰 백로그는 버전을 섞어 돌리지 않았다.
+
+### 0.1.2에서 바뀐 동작과 막는 테스트
+
+테스트 이름은 저장소의 것 그대로다. 막는 테스트가 고치기 전 코드에서 실패하는지는 이 기록에서 확인하지 않았다.
+
+1. **같은 세션이 읽지 않은 변경에 결과를 보고할 수 없다**
+   - 0.1.1까지는 `apply`와 `skip`이 읽지 않은 변경에도 경고만 붙이고 기록됐다. 0.1.2는 `Read the change through inbox in this session before reporting an outcome.`으로 거부한다.
+   - 막는 테스트: 종단 간 "applied twice fails, read and left unhandled fails, skipped with a reason passes" 안의 두 경우(읽기 전, 다른 세션).
+2. **읽음 기록이 앞에 없는 반영 보고는 대기다**
+   - 0.1.1까지는 경고를 붙인 `pass / applied`였다. 0.1.2는 `pending / applied-without-read`다.
+   - 막는 테스트: 단위 "a lone apply receipt cannot prove that an agent read the request".
+3. **최근 범위의 `why`가 확인 지점 목록을 본다**
+   - 0.1.1까지는 `--since last_link`나 `last_session`이 그 범위에 증거가 생긴 변경만 넣었다. 그래서 오래전에 보내고 읽히지 않은 변경이 최근 확인 지점에 남아 있어도 빠질 수 있었다.
+   - 막는 테스트: 단위 "a checkpoint brings older unread and unhandled changes into a recent view"와 "a replayed older checkpoint is not part of the latest session", 종단 간 "the session-restart bug: ..."에 더한 `last_session` 확인.
+4. **본문은 저장됐는데 도착 기록이 없는 변경**
+   - 노드가 본문을 `changes.jsonl`에 쓴 뒤 도착을 `evidence.jsonl`에 쓰기 전에 멈춘 경우다. 0.1.1까지는 그 변경이 받은편지함에 오르지 않았고, 다시 와도 중복으로 처리됐다. 0.1.2는 시작할 때 도착을 기록한다.
+   - 막는 테스트: 종단 간 "a durable body without its arrival record survives restart and redelivery once". 테스트 노드의 파일에 그 상태를 직접 만들어 넣는다. 실제로 그 순간에 프로세스를 죽여 재현한 것은 아니다.
+5. **끊긴 마지막 줄 뒤의 기록**
+   - 마지막 줄이 줄바꿈 없이 끝난 기록 파일에 덧붙이면, 0.1.1까지는 같은 줄에 이어 붙어 읽을 수 없었다. 0.1.2는 새 줄에서 시작한다.
+   - 막는 테스트: 단위 "after a torn or unterminated log entry a new append stays readable".
+6. **데모의 `--dir`**
+   - 데모는 `--keep` 없이 끝나면 작업 폴더를 지운다. 0.1.1까지는 이미 있는 폴더를 `--dir`로 받았다. 0.1.2는 새 폴더만 받고, 이미 있으면 내용을 건드리지 않고 종료 코드 1로 끝난다.
+   - 막는 테스트: 단위 "demo --dir refuses existing paths without changing their contents".
+
+### 실제 에이전트 클라이언트 실행 (0.1.1로 한 번)
+
+0.1.2로 한 실행이 아니다. 0.1.1(커밋 `d089dc9`)로 2026-12-18에 한 번 한 실행의 요약이다.
+
+- **환경:** Windows PC 한 대. Raven 0.1.1 노드 두 개를 별도 프로세스로 띄워 WebRTC로 직접 연결했다(링크 1). 두 노드의 안전 번호가 같았다.
+- **에이전트:**
+  - 한쪽은 Codex 세션이다. MCP SDK 클라이언트(Node.js)를 거쳐 Raven 도구를 불렀다.
+  - 다른 쪽은 Claude Code 2.1.351이다. 별도 세션에서 Raven MCP 도구를 불렀다(`inbox`, `send`, `apply`, `checkpoint`, `wait`).
+- **한 일:** 2회 왕복, 메시지 4건이다. 첫 메시지에 확인 번호와 숫자 두 개를 넣었고, 덧셈 문제와 답을 주고받았다.
+- **기록:** 메시지 4건 모두 보냄, 도착, 읽음, 반영 보고가 한 번씩이었고 판정은 `pass`였다. 중복 도착은 없었다.
+- **잠깐 읽지 않음으로 남은 한 건:** 한쪽 에이전트가 확인 지점을 찍기 약 1초 전에 네 번째 메시지가 도착했다. 그 확인 지점에는 이 메시지가 읽지 않음 1건으로 올랐다. 그 뒤 읽고 반영을 보고했고, 마지막 확인 지점은 양쪽 모두 읽지 않음 0, 처리하지 않음 0이었다.
+- **여기서 '반영'의 뜻:** 에이전트가 메시지에 답하고 확인했다는 보고다. 파일을 고치거나 검사한 일은 없었다.
+- **하지 않은 것:**
+  - 서로 다른 두 기계, 서로 다른 네트워크, NAT, STUN.
+  - 되풀이. 한 번의 실행이다.
+  - 세션 재시작, 노드 재시작, 끊김 같은 장애 상황.
+- **원자료:** 대화 원문과 세부 시각이 든 기록은 이 저장소에 넣지 않았다. 그래서 이 요약은 저장소만으로는 대조할 수 없다.
+
+### CI 기록
+
+`.github/workflows/ci.yml`은 0.1.1 때 처음 돌았다. 0.1.2 커밋의 결과는 이 문서를 쓴 뒤에 나오므로 여기에 없다. 저장소의 Actions 화면에서 본다.
+
+| 실행 | 커밋 | Ubuntu · Windows(Node 22, 24) | macOS(`macos-latest`, arm64) |
+| --- | --- | --- | --- |
+| [49939448434](https://github.com/sinsickworks/raven-mcp/actions/runs/49939448434) (push, 두 번 시도) | `b20fa7d` | 4개 작업 모두 성공 | 2개 작업 모두 취소 |
+| [50031767694](https://github.com/sinsickworks/raven-mcp/actions/runs/50031767694) (push) | `d089dc9` | 4개 작업 모두 성공 | 2개 작업 모두 취소 |
+| [50023169616](https://github.com/sinsickworks/raven-mcp/actions/runs/50023169616) (pull request) | `526d2a5` | 작업이 만들어지지 않음 | 작업이 만들어지지 않음 |
+
+- **macOS 작업:** 두 실행 모두 15분 뒤 한 단계도 돌지 못하고 취소됐다. GitHub가 arm64 macOS 러너를 배정하지 못했다. 테스트가 실패한 것이 아니라 돌지 못한 것이다. 그래서 macOS에서는 아직 어떤 테스트도 돈 적이 없다.
+- **실행 전체의 결과:** 위 세 실행 모두 `failure`로 표시된다. push 실행 둘은 macOS 작업 때문이다. pull request 실행은 작업이 하나도 만들어지지 않은 채 `failure`로 끝났다. GitHub는 "워크플로 파일 문제일 가능성이 있다"고만 표시한다. 같은 워크플로 파일이 push 실행에서는 돌았고, 원인은 확인하지 않았다.
+- **0.1.2에서 바꾼 것:**
+  - Intel macOS 러너(`macos-15-intel`)를 행렬에 더했다. 이 작업이 통과해야 실행이 통과한다.
+  - arm64 macOS 작업은 행렬에 남기되 실행 전체를 실패로 만들지 않게 했다. 작업 자체의 결과는 그대로 보인다.
+  - 모든 작업이 테스트 뒤에 위 "패키지 확인"을 돌린다.
+
+### 검증하지 않은 범위(0.1.2)
+
+- **실제 네트워크:** 서로 다른 두 기계 사이. 실제 NAT와 STUN 서버 경유. 지금까지의 모든 실행은 기계 한 대에서 했다.
+- **실제 에이전트:** 위 한 번의 실행 말고는 없다. 0.1.2로는 실제 에이전트 클라이언트를 붙여 보지 않았다.
+- **실행 환경:**
+  - macOS. 로컬에서도 CI에서도 돈 적이 없다.
+  - Linux는 WSL2 안에서만 돌렸다. CI의 Ubuntu는 0.1.1까지만 돌았다.
+  - Windows의 Node 22. 0.1.2로는 CI에서만 돌게 된다.
+- **버전 혼합:** 위의 한 번뿐이다. 0.1.0 노드와 0.1.2 노드, 버전이 섞인 재연결과 릴레이는 돌리지 않았다. 노드 사이의 형식과 제어 연결 핸드셰이크를 다루는 파일(`src/frames.js`, `src/protocol.js`, `src/link.js`, `src/codes.js`, `src/ipc.js`)은 0.1.2에서 바뀌지 않았다.
+- **설치:**
+  - npm 레지스트리에서 설치하는 경로. 이 기록 시점(2026-12-18)에 `npm view @sinsickworks/raven`은 404였다. 확인한 것은 `npm pack` 묶음을 설치하는 경로다.
+  - GitHub에서 설치하는 경로(`npm install -g github:sinsickworks/raven-mcp`)는 0.1.2로 해 보지 않았다.
+  - 전역 설치(`-g`)와, 에이전트 클라이언트 설정에서 `"command": "raven"`으로 띄우는 형태.
+- **장애 재현:** 4번은 파일에 상태를 만들어 넣어 확인했다. 쓰는 도중에 프로세스나 기계가 멈추는 경우를 실제로 일으켜 보지는 않았다.
+- **0.1.1의 "검증하지 않은 범위"** 가운데 제어 연결 이름, 릴레이, Windows의 파일 잠금, 장기 실행 항목은 그대로 남아 있다.
+
 ## 0.1.1 (2026-12-17)
 
 ### 환경
@@ -265,8 +378,10 @@
 
 ## 아직 정하지 않은 것
 
-- **라이선스:** MIT로 제안했고, 저작권자는 "신식수공업 (sinsickworks)"로 적어 두었다. 의존성 node-datachannel은 MPL-2.0이다.
-- **npm 배포:** 하지 않았다. `package.json`의 `"private": true`가 그대로 있어 배포를 막는다. 저장소는 소유자가 GitHub에 `sinsickworks/raven-mcp`로 공개했다.
-- **릴레이:** 직접 호스팅할지, 공개 릴레이를 둘지.
+2026-12-18(0.1.2) 기준이다.
+
+- **라이선스:** 저장소는 소유자가 GitHub에 `sinsickworks/raven-mcp`로, MIT 라이선스로 공개했다. 저작권자는 "신식수공업 (sinsickworks)"로 적혀 있다. 의존성 node-datachannel은 MPL-2.0이다.
+- **npm 배포:** 패키지 이름은 `@sinsickworks/raven`으로 정했고, 0.1.2에서 `"private": true`를 뺐다. 이 기록 시점에는 레지스트리에 없다.
+- **릴레이:** 지금은 각자 띄운다. 공개 릴레이를 둘지는 정하지 않았다.
 - **STUN 기본값:** 지금은 없다. 다른 네트워크 사이라면 사람이 지정해야 한다.
 - **TURN 지원:** 할지 말지.

@@ -1,9 +1,20 @@
 {
-  "name": "raven-mcp",
-  "version": "0.1.1",
-  "description": "Machine-to-machine messages between AI agents over WebRTC, with evidence of whether each one was applied, not just received.",
-  "private": true,
+  "name": "@sinsickworks/raven",
+  "version": "0.1.2",
+  "description": "Track WebRTC messages between AI agents via MCP, from arrival and inbox reads to reported outcomes.",
   "license": "MIT",
+  "author": {
+    "name": "sinsickworks",
+    "url": "https://github.com/sinsickworks"
+  },
+  "homepage": "https://github.com/sinsickworks/raven-mcp#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sinsickworks/raven-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/sinsickworks/raven-mcp/issues"
+  },
   "type": "module",
   "keywords": [
     "mcp",
@@ -17,17 +28,18 @@
     "node": ">=22"
   },
   "bin": {
-    "raven": "./bin/raven.js"
+    "raven": "bin/raven.js"
   },
   "exports": {
     ".": "./src/index.js",
     "./package.json": "./package.json"
   },
   "files": [
-    "bin/",
+    "bin/raven.js",
     "src/",
     "examples/",
     "README.md",
+    "ROADMAP.md",
     "QUICKSTART.ko.md",
     "TECHNICAL.ko.md",
     "CHANGELOG.md",
@@ -47,5 +59,9 @@
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "2.5.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
   }
 }

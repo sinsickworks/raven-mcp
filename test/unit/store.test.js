@@ -32,6 +32,21 @@ test('a home holds keys, settings and logs, and is created once', () => {
   assert.equal(new Store(store.home).load().evidence.length, 2);
 });
 
+test('after a torn or unterminated log entry a new append stays readable', () => {
+  const store = new Store(temp());
+  store.init({ label: 'seoul' });
+  writeFileSync(store.file('changes.jsonl'), '{"id":"seoul#1"}\n{"id":');
+  writeFileSync(store.file('evidence.jsonl'), '{"n":1}');
+  const reopened = new Store(store.home);
+  reopened.load();
+  reopened.appendChange({ id: 'seoul#2' });
+  reopened.appendEvidence({ n: 2 });
+  reopened.appendEvidence({ n: 3 });
+  const after = new Store(store.home).load();
+  assert.deepEqual(after.changes.map(c => c.id), ['seoul#1', 'seoul#2']);
+  assert.deepEqual(after.evidence.map(e => e.n), [1, 2, 3]);
+});
+
 test('the local control connection needs the token from the home', async () => {
   const home = path.join(temp(), 'node');
   const store = new Store(home);

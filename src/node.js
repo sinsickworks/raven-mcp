@@ -104,6 +104,17 @@ export class RavenNode extends EventEmitter {
       call: (context, method, params) => this.#call(context, method, params),
       close: context => context.session && !this.stopping && this.#endSession(context.session, 'disconnected')
     });
+    // A process may stop after storing a body but before logging its arrival.
+    // Rebuild that missing inbox entry before starting any network activity.
+    // Only the node that acquired this home's control endpoint may repair it.
+    try {
+      for (const change of this.changes.values()) {
+        if (change.dir === 'in' && !this.incoming.has(change.id)) this.#recordArrival(change, null);
+      }
+    } catch (error) {
+      await this.server.close();
+      throw error;
+    }
     if (this.config.relay) {
       this.relay = new RelayClient({
         url: this.config.relay,
@@ -623,20 +634,32 @@ export class RavenNode extends EventEmitter {
       // A duplicate only if this peer sent it before. The same ID stored for
       // another node, or for one of ours, is not this change: no receipt for it.
       if (stored.dir !== 'in' || stored.peer !== peer.id) throw new FrameError('change-id-taken');
+      if (!this.incoming.has(id)) {
+        // The previous append of the arrival event failed in this process.
+        const event = this.#recordArrival(stored, link.gen);
+        this.#receipt(peer, id, { stage: 'arrived', link: link.gen, at: event.at, ref: event.n });
+        for (const wake of [...this.waiters]) wake();
+        return;
+      }
       const event = this.#record('arrived', { change: id, peer: peer.id, link: link.gen, dup: true });
       this.#receipt(peer, id, { stage: 'arrived', link: link.gen, dup: true, at: event.at, ref: event.n });
       return;
     }
     const change = { id, dir: 'in', peer: peer.id, seq, kind, text, refs: references, at: Number.isFinite(at) ? at : null, received: this.now() };
-    this.changes.set(id, change);
     this.store.appendChange(change);
-    const arrival = this.#record('arrived', { change: id, peer: peer.id, link: link.gen, dup: false });
-    for (const ref of references) {
-      const target = this.changes.get(ref);
-      if (target?.dir === 'out' && target.peer === peer.id) this.#record('answered', { change: ref, peer: peer.id, by: id });
-    }
+    this.changes.set(id, change);
+    const arrival = this.#recordArrival(change, link.gen);
     this.#receipt(peer, id, { stage: 'arrived', link: link.gen, at: arrival.at, ref: arrival.n });
     for (const wake of [...this.waiters]) wake();
+  }
+
+  #recordArrival({ id, peer, refs }, link) {
+    const arrival = this.#record('arrived', { change: id, peer, link, dup: false });
+    for (const ref of refs ?? []) {
+      const target = this.changes.get(ref);
+      if (target?.dir === 'out' && target.peer === peer) this.#record('answered', { change: ref, peer, by: id });
+    }
+    return arrival;
   }
 
   #onReceipt(peer, receipt, via) {
@@ -737,8 +760,8 @@ export class RavenNode extends EventEmitter {
     this.store.saveState(this.state);
     const id = `${this.self.label}#${this.state.seq}`;
     const change = { id, dir: 'out', peer: peer.id, seq: this.state.seq, kind, text, refs: [...new Set(refs)], at: this.now() };
-    this.changes.set(id, change);
     this.store.appendChange(change);
+    this.changes.set(id, change);
     this.#record('queued', { change: id, peer: peer.id, session });
     const link = this.links.get(peer.id);
     if (link?.state === 'open' && link.send(changeFrame(change))) {
@@ -778,17 +801,20 @@ export class RavenNode extends EventEmitter {
 
   agentOutcome(session, { id, reason }, outcome) {
     const change = this.changes.get(id);
-    if (!change || change.dir !== 'in') throw new ControlError('unknown-change', `No received change has the ID "${id}".`);
+    if (!change || change.dir !== 'in' || !this.#fromPaired(id)) throw new ControlError('unknown-change', `No received change has the ID "${id}".`);
     if (outcome === 'skipped' && (typeof reason !== 'string' || !REASON.test(reason))) {
       throw new ControlError('invalid', 'reason must be a short lowercase word such as duplicate, not-relevant or superseded.');
     }
-    const before = this.incoming.get(id)?.status ?? 'unread';
+    const entry = this.incoming.get(id);
+    if (!entry || entry.status === 'unread' || entry.session !== session) {
+      throw new ControlError('invalid', 'Read the change through inbox in this session before reporting an outcome.');
+    }
+    const before = entry.status;
     const extra = outcome === 'skipped' ? { reason } : {};
     const event = this.#record(outcome, { change: id, session, ...extra });
     this.#receipt(this.peers.get(change.peer), id, { stage: outcome, session, ...extra, at: event.at, ref: event.n });
     const result = { id, [outcome]: true };
     if (before === 'applied' || before === 'skipped') result.warning = `This change was already ${before}. The sender will see it handled more than once.`;
-    else if (before === 'unread') result.warning = 'This change was not read through inbox in this session first.';
     return result;
   }
 

@@ -7,6 +7,7 @@ export const VERDICTS = Object.freeze({
   applied: 'pass',
   skipped: 'pass',
   'applied-more-than-once': 'fail',
+  'applied-without-read': 'pending',
   'read-not-handled': 'fail',
   'unread-at-checkpoint': 'fail',
   'read-awaiting-outcome': 'pending',
@@ -84,6 +85,8 @@ function judgeOne(view, change, events, peerEvents) {
   let cause = null;
   let checkpoint = null;
   if (applies.length >= 2) verdict = 'applied-more-than-once';
+  // A bounded sync may lack the corresponding read. Keep that uncertainty visible.
+  else if (applies.length && !reads.some(read => before(read, applies[0]))) verdict = 'applied-without-read';
   else if (applies.length === 1) verdict = 'applied';
   else if (skips.length) verdict = 'skipped';
   else if (unhandledAt) {
@@ -128,7 +131,7 @@ function judgeOne(view, change, events, peerEvents) {
     const listed = event.unread.includes(change.id) ? 'unread' : event.unhandled.includes(change.id) ? 'unhandled' : null;
     if (listed && event !== unhandledAt && event !== unreadAt) warnings.push({ code: 'was-open-at-checkpoint', session: event.session, listed });
   }
-  if (applies.length && !reads.length) warnings.push({ code: 'applied-without-read' });
+  if (verdict === 'applied-without-read' || (applies.length && !reads.length)) warnings.push({ code: 'applied-without-read' });
 
   const notConcluded = [];
   if (arrivedCount) notConcluded.push('transport-loss-arrival-confirmed');
@@ -186,9 +189,21 @@ export function whyNotApplied(view, { peer, since = 'all' }) {
     const marker = [...view.evidence].reverse().find(event => event.peer === peer
       && (since === 'last_link' ? event.kind === 'link-open' : event.kind === 'peer-session' && event.event === 'start'));
     if (marker) {
-      const queuedAt = new Map(view.evidence.filter(event => event.kind === 'queued').map(event => [event.change, event.n]));
-      const touched = new Set(view.evidence.filter(event => event.n > marker.n && event.change).map(event => event.change));
-      scope = scope.filter(delivery => (queuedAt.get(delivery.id) ?? 0) > marker.n || touched.has(delivery.id));
+      const touched = new Set();
+      for (const event of view.evidence) {
+        if (event.peer !== peer) continue;
+        // Sync groups the peer's sessions, receipts and checkpoints by kind.
+        // For session queries use the peer's event order when available.
+        const recent = since === 'last_session' && byRef(marker, event)
+          ? event.ref > marker.ref : event.n > marker.n;
+        if (!recent) continue;
+        if (event.change) touched.add(event.change);
+        if (event.kind === 'peer-checkpoint') {
+          for (const id of event.unread) touched.add(id);
+          for (const id of event.unhandled) touched.add(id);
+        }
+      }
+      scope = scope.filter(delivery => touched.has(delivery.id));
     }
   }
 

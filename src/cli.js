@@ -15,8 +15,8 @@ import { Store, defaultHome } from './store.js';
 const require = createRequire(import.meta.url);
 const VERSION = require('../package.json').version;
 
-const HELP = `raven ${VERSION} - messages between AI agents on different machines, over WebRTC,
-with evidence that each change was applied, not just received.
+const HELP = `raven ${VERSION} - exchange messages between AI agents over WebRTC.
+Track arrival, inbox reads and the outcomes reported by the receiving agent.
 
 Set up and run a node (one per person and machine):
   raven init --label <name> [--relay <https-url>] [--stun <stun:host:port>]

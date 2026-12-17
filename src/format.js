@@ -10,7 +10,8 @@ export function verdictText(d) {
   switch (d.verdict) {
     case 'applied': return 'applied';
     case 'skipped': return `skipped by ${d.to}'s agent`;
-    case 'applied-more-than-once': return `${d.to}'s agent applied it more than once`;
+    case 'applied-more-than-once': return `${d.to}'s agent reported applying it more than once`;
+    case 'applied-without-read': return 'waiting: an apply report has no preceding read receipt';
     case 'read-not-handled': return `${d.to}'s agent read it, then marked its inbox handled without applying or skipping it`;
     case 'unread-at-checkpoint': return `${d.to}'s agent marked its inbox handled while this was still unread`;
     case 'read-awaiting-outcome': return `waiting: read by ${d.to}'s agent, not applied or skipped yet`;
@@ -57,7 +58,7 @@ export function factText(fact, d) {
 function warningText(warning, d) {
   switch (warning.code) {
     case 'was-open-at-checkpoint': return `it was ${warning.listed} at ${d.to}'s checkpoint in session ${warning.session}`;
-    case 'applied-without-read': return 'applied without being read through inbox';
+    case 'applied-without-read': return 'a read may be missing from the synced history';
     default: return warning.code;
   }
 }

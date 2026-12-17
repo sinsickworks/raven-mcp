@@ -144,6 +144,38 @@ test('why_not_applied narrows to one peer and lists both directions', () => {
   assert.match(formatReport(judge(s.view())), /^raven · sent by seoul/);
 });
 
+test('a checkpoint brings older unread and unhandled changes into a recent view', () => {
+  const s = scenario()
+    .send(1).arrived(1).read(1, 1).applied(1, 1)
+    .send(2).arrived(2).send(3).arrived(3)
+    .linkOpen(2).session(2, 'start').checkpoint(2, { unread: [2], unhandled: [3] });
+  for (const since of ['last_session', 'last_link']) {
+    const why = whyNotApplied(s.view(), { peer: BUSAN, since });
+    assert.equal(why.status, 'fail');
+    assert.deepEqual(why.findings.map(d => d.id), ['seoul#2', 'seoul#3']);
+    assert.deepEqual(why.passed, []);
+  }
+});
+
+test('a replayed older checkpoint is not part of the latest session', () => {
+  const view = facts([
+    { kind: 'peer-session', event: 'start', session: 2, ref: 10 },
+    { kind: 'peer-checkpoint', session: 1, unread: ['seoul#1'], unhandled: [], ref: 8 }
+  ]);
+  assert.equal(whyNotApplied(view, { peer: BUSAN }).status, 'fail');
+  assert.deepEqual(whyNotApplied(view, { peer: BUSAN, since: 'last_session' }).findings, []);
+});
+
+test('a lone apply receipt cannot prove that an agent read the request', () => {
+  const s = scenario().send(1).arrived(1).applied(1, 1);
+  const d = one(s);
+  assert.equal(d.status, 'pending');
+  assert.equal(d.verdict, 'applied-without-read');
+  assert.match(formatDelivery(d, 'seoul'), /read receipt/i);
+  const old = facts([receipt('applied', { ref: 10 }), receipt('read', { ref: 9 })]);
+  assert.equal(verdictOf(old), 'pass/applied');
+});
+
 test('a peer\'s facts are ordered by its own log, even when its clock steps back', () => {
   const steppedBack = later => facts([
     receipt('arrived', { link: 1, peerAt: 1000, ref: 1 }),

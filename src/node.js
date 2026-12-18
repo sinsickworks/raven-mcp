@@ -22,7 +22,7 @@ import { changeFrame, checkpointFrame, syncFrames } from './frames.js';
 import { judge, whyNotApplied } from './judge.js';
 import { Link, stopRtc } from './link.js';
 import { RelayClient, relayUrl } from './relay.js';
-import { CHANGE_ID, KIND, MAX_IDS, MAX_REFS, MAX_TEXT, REASON, SYNC_CHUNK } from './protocol.js';
+import { CHANGE_ID, KIND, MAX_IDS, MAX_REFS, MAX_TEXT, REASON, SYNC_CHUNK, isGen } from './protocol.js';
 import { Store } from './store.js';
 
 const RELAY_OFFER_TTL_MS = 30_000;
@@ -41,7 +41,6 @@ const refOf = value => {
   if (!Number.isInteger(value) || value < 1 || value > 1e12) throw new FrameError('bad-ref');
   return value;
 };
-const isGen = value => Number.isInteger(value) && value >= 1 && value < 1e9;
 const ids = (list, max = MAX_IDS) => {
   if (!Array.isArray(list) || list.length > max || !list.every(id => typeof id === 'string' && CHANGE_ID.test(id))) throw new FrameError('bad-ids');
   return [...new Set(list)];
@@ -59,12 +58,14 @@ const AGENT_METHODS = new Set(['send', 'inbox', 'apply', 'skip', 'checkpoint', '
 const ADMIN_METHODS = new Set(['invite', 'accept', 'connect', 'forget', 'peers', 'status', 'delivery', 'why', 'stop']);
 
 export class RavenNode extends EventEmitter {
-  constructor(home, { faults = parseFaults(process.env.RAVEN_FAULTS), now = () => Date.now() } = {}) {
+  constructor(home, { faults = parseFaults(process.env.RAVEN_FAULTS), now = () => Date.now(), helloTimeoutMs } = {}) {
     super();
     this.store = new Store(home);
     this.home = this.store.home;
     this.faults = faults;
     this.now = now;
+    // How long a peer has to say hello on a new link; the link's own default unless a test shortens it.
+    this.helloTimeoutMs = helloTimeoutMs;
     this.stopping = false;
     this.started = false;
     // Junk from the relay is counted, not logged: anyone can drop blobs in a box.
@@ -182,10 +183,7 @@ export class RavenNode extends EventEmitter {
 
   #view() {
     const links = new Map();
-    for (const peer of this.peers.values()) {
-      const link = this.links.get(peer.id);
-      links.set(peer.id, link ? { gen: link.gen, state: link.state } : null);
-    }
+    for (const peer of this.peers.values()) links.set(peer.id, this.#linkNow(peer.id));
     // A forgotten peer's changes stay on disk and come back if it is paired again.
     const changes = new Map([...this.changes].filter(([, change]) => this.peers.has(change.peer)));
     return { self: this.self, peers: this.peers, changes, evidence: this.evidence, links, now: this.now() };
@@ -241,8 +239,7 @@ export class RavenNode extends EventEmitter {
   // ---------------------------------------------------------------- pairing
 
   async invite() {
-    const link = new Link({ gen: 0, iceServers: this.config.stun ?? [], connectTimeoutMs: INVITE_TTL_MS });
-    link.role = 'offer';
+    const link = this.#link('offer', INVITE_TTL_MS);
     const desc = await link.createOffer();
     const n = randomId(12);
     const secret = randomId(32);
@@ -360,15 +357,28 @@ export class RavenNode extends EventEmitter {
   }
 
   peerList() {
-    return [...this.peers.values()].map(peer => {
-      const link = this.links.get(peer.id);
-      return {
-        name: peer.label,
-        link: link ? { gen: link.gen, state: link.state } : { gen: null, state: 'down' },
-        safety: safetyNumber(this.self.sign, peer.sign),
-        session: this.#peerSession(peer.id)
-      };
-    });
+    return [...this.peers.values()].map(peer => ({
+      name: peer.label,
+      link: this.#linkNow(peer.id),
+      safety: safetyNumber(this.self.sign, peer.sign),
+      session: this.#peerSession(peer.id)
+    }));
+  }
+
+  /**
+   * The link to a peer as people and agents see it: the open link, or down.
+   * When no link is open but a new one has its channel up, its DTLS
+   * fingerprint checked and this node's hello sent, and it waits for the
+   * peer's hello, the link is still down (nothing but the hello goes out on
+   * it) and is marked waiting: 'peer-hello', so that it does not read as the
+   * peer being offline. An open link is shown alone, even while a newer one
+   * waits behind it.
+   */
+  #linkNow(peerId) {
+    const link = this.links.get(peerId);
+    if (link) return { gen: link.gen, state: link.state };
+    const waiting = [...(this.attempts.get(peerId) ?? [])].some(attempt => attempt.channelOpen && attempt.state === 'connecting');
+    return waiting ? { gen: null, state: 'down', waiting: 'peer-hello' } : { gen: null, state: 'down' };
   }
 
   #peerSession(peerId) {
@@ -388,9 +398,27 @@ export class RavenNode extends EventEmitter {
     return this.state.linkGen[peerId];
   }
 
-  #newLink(peer, role, timeoutMs) {
-    const link = new Link({ gen: 0, iceServers: this.config.stun ?? [], connectTimeoutMs: timeoutMs });
+  /** A link that says this node's hello itself, once, when its channel is open. */
+  #link(role, timeoutMs) {
+    const link = new Link({
+      gen: 0,
+      iceServers: this.config.stun ?? [],
+      connectTimeoutMs: timeoutMs,
+      ...(this.helloTimeoutMs ? { helloTimeoutMs: this.helloTimeoutMs } : {}),
+      hello: () => this.#hello()
+    });
     link.role = role;
+    return link;
+  }
+
+  /** What this node tells a peer on every new link: its latest agent session and whether one is active. */
+  #hello() {
+    const latest = Math.max(0, ...this.sessions.keys());
+    return { t: 'hello', session: latest || this.state.sessionGen || null, active: this.sessions.size > 0, at: this.now() };
+  }
+
+  #newLink(peer, role, timeoutMs) {
+    const link = this.#link(role, timeoutMs);
     this.#track(peer, link);
     return link;
   }
@@ -407,7 +435,7 @@ export class RavenNode extends EventEmitter {
         this.#internalError(peer, link, place, error);
       }
     };
-    link.on('open', guard('link-open', () => this.#onOpen(peer, link)));
+    link.on('open', guard('link-open', hello => this.#onOpen(peer, link, hello)));
     link.on('frame', guard('frame', frame => this.#onFrame(peer, link, frame)));
     link.on('bad-frame', guard('bad-frame', reason => this.#rejectFrame(peer, link, reason)));
     link.on('close', guard('link-close', (reason, wasOpen) => this.#onClose(peer, link, reason, wasOpen)));
@@ -417,13 +445,19 @@ export class RavenNode extends EventEmitter {
   #internalError(peer, link, place, error) {
     link.errors = (link.errors ?? 0) + 1;
     try {
-      if (link.errors <= 20) this.#record('internal-error', { peer: peer.id, link: link.gen, place, code: errorCode(error) });
+      if (link.errors <= 20) this.#record('internal-error', { peer: peer.id, link: link.gen || null, place, code: errorCode(error) });
     } catch {
       // Recording failed too (a full disk, say): there is nothing safe left to do here.
     }
   }
 
-  #onOpen(peer, link) {
+  /**
+   * The link is open: its channel is open here, this node said hello on it,
+   * and the peer's hello just arrived on it, so the peer takes frames on it.
+   * Nothing went out on it before this but our hello. The sync and the resend
+   * go first, before any live frame, all in this one call.
+   */
+  #onOpen(peer, link, hello) {
     if (this.stopping) return link.close('node-stopped');
     this.attempts.get(peer.id)?.delete(link);
     link.gen = this.#nextGen(peer.id);
@@ -441,8 +475,7 @@ export class RavenNode extends EventEmitter {
       }
     };
     step('hello', () => {
-      const latest = Math.max(0, ...this.sessions.keys());
-      link.send({ t: 'hello', session: latest || this.state.sessionGen || null, active: this.sessions.size > 0, at: this.now() });
+      this.#record('peer-session', { peer: peer.id, session: isGen(hello?.session) ? hello.session : 0, event: 'hello', active: hello?.active === true, peerAt: peerTime(hello?.at) });
     });
     step('sync', () => this.#sendSync(peer, link));
     step('resend', () => this.#resend(peer, link));
@@ -566,10 +599,8 @@ export class RavenNode extends EventEmitter {
   #onFrame(peer, link, frame) {
     if (this.links.get(peer.id) !== link) return;
     try {
+      // The peer's hello on this link is taken by the link and comes with 'open'.
       switch (frame?.t) {
-        case 'hello':
-          this.#record('peer-session', { peer: peer.id, session: isGen(frame.session) ? frame.session : 0, event: 'hello', active: frame.active === true, peerAt: peerTime(frame.at) });
-          return;
         case 'change': return this.#onChange(peer, link, frame);
         case 'receipt': return this.#onReceipt(peer, frame, 'live');
         case 'presence': return this.#onPresence(peer, frame);
@@ -593,7 +624,7 @@ export class RavenNode extends EventEmitter {
   /** A few rejections per link are evidence; past that they are only counted. */
   #rejectFrame(peer, link, reason) {
     link.rejected = (link.rejected ?? 0) + 1;
-    if (link.rejected <= 20) this.#record('frame-rejected', { peer: peer.id, link: link.gen, reason });
+    if (link.rejected <= 20) this.#record('frame-rejected', { peer: peer.id, link: link.gen || null, reason });
   }
 
   #seen(predicate) {
@@ -767,6 +798,9 @@ export class RavenNode extends EventEmitter {
     if (link?.state === 'open' && link.send(changeFrame(change))) {
       this.#record('sent', { change: id, peer: peer.id, link: link.gen });
       return { id, to: peer.label, state: 'sent', link: link.gen };
+    }
+    if (this.#linkNow(peer.id).waiting) {
+      return { id, to: peer.label, state: 'queued', waiting: 'peer-hello', note: `The link to ${peer.label} is opening: it is up and waits for ${peer.label}'s node to say it is ready. The change is kept and sent as soon as it does.` };
     }
     return { id, to: peer.label, state: 'queued', note: `${peer.label} is not connected now. The change is kept and sent when the link is back.` };
   }

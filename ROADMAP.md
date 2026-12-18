@@ -1,8 +1,8 @@
 # Raven roadmap
 
-This file separates what Raven does today from what is only planned. Everything under "Planned" is unbuilt unless it says otherwise. The order is the intended order of work, not a schedule, and no item has a date.
+This file separates what Raven does today from what is only planned. Everything under "Planned" is unbuilt unless it says otherwise. The order is the intended order of work, not a schedule, and no item has a date. A version number names the release an item is meant for, not a date.
 
-Last updated for version 0.1.2.
+Last updated for version 0.1.3, which is not released yet.
 
 ## What stays the same
 
@@ -25,15 +25,30 @@ These hold for every item below.
 
 What 0.1.x does not do is listed in the [README](README.md#limits-of-01). The most important gap: `applied` is the receiving agent's own report, and Raven does not check the work behind it.
 
+## Prepared for 0.1.3, not released
+
+- A node sends nothing on a new link but its hello until the other node's hello has arrived on that link. Changes sent meanwhile are stored as queued and go out by themselves once the link is open, after the sync. While it waits, the link is shown as opening rather than down. A link that gets no hello within 10 seconds is closed, and the next link, made by the relay or by `raven connect`, takes over. This removes the trigger of the frame order problem seen in 0.1.2 tests. See the [changelog](CHANGELOG.md) for what it does and does not cover.
+
 ## Planned
 
-### First: find out why frames can arrive out of order
+### 0.1.4: a sequence number on each link, a bounded reordering buffer, and bounded recovery
 
-A unit test that sends 60 frames of about 60 kB at once over one direct link sometimes receives them out of order. The cause is not known. See the known issue in the [README](README.md#limits-of-01) and the record in [VERIFICATION.ko.md](VERIFICATION.ko.md). This comes before the items below:
+Planned, not started, and nothing of it is in 0.1.3. 0.1.3 keeps a node from sending on a new link before the other node is ready. It does not check the order of frames on a link that is already open, and the cause of the reordering seen in 0.1.2 is read from the library's source, not proven. The proposal:
 
-- find the cause, and whether it lies in Raven's link code or below it;
-- find out whether a frame can also be lost, and whether ordinary message sizes and rates are affected;
-- fix it, or state exactly what the link guarantees, with a test that fails every time the order breaks.
+- **Sequence:** each side numbers the frames it sends on a link, starting again on every new link, and the receiving side checks the number.
+- **Reordering buffer:** a frame that arrives ahead of its turn is held in a buffer with fixed limits on the number of frames and on their total size, and the held frames are handed on in sequence once the missing ones arrive. A burst that only comes out of order is then delivered in order without dropping the link.
+- **Recovery only when that is not enough:** if a gap stays open past a time limit, or the buffer would go over its limits, the node records it as evidence and closes the link. The resend and sync that exist today then repair it on the next link, which the relay or a person makes as now. A node retries this a limited number of times, so a link that keeps failing cannot loop.
+- **Compatibility:** 0.1.2 and 0.1.3 nodes do not number frames. With them a link works as in 0.1.3.
+- **Tests:** tests that reorder, delay and drop frames on purpose. They must fail whenever a frame reaches the node out of sequence, a gap goes unnoticed, or the buffer grows past its limits.
+
+The limits and the time limit are not chosen yet.
+
+### 0.2.0: `raven doctor` and automatic recovery
+
+Planned, not started.
+
+- `raven doctor`: the checks listed under item 2 below, plus each peer's link state and why its last connection attempt ended, for example no hello in time.
+- Automatic recovery: a node notices a link that stays down or keeps failing and tries again by itself, with increasing waits, through the relay where there is one, and records what it did. Without a relay, reconnecting still needs a person to swap codes.
 
 ### 1. Tests between two real machines
 
@@ -52,7 +67,7 @@ Results go into the verification record with dates, versions and the cases that 
 Ideas, with names that may change:
 
 - `raven setup`: one guided path through creating a node, starting it and pairing, in place of five separate commands.
-- `raven doctor`: checks that a person now does by hand. Is the node running and the same version as the CLI? Is the control connection answering? Is the relay reachable? Which peers are linked, and when did each last connect? It would print no addresses or secrets.
+- `raven doctor` (planned for 0.2.0, above): checks that a person now does by hand. Is the node running and the same version as the CLI? Is the control connection answering? Is the relay reachable? Which peers are linked, and when did each last connect? It would print no addresses or secrets.
 - Service mode: registering the node with the operating system so that it starts at login and restarts after a crash. Today the node runs in a terminal.
 
 ### 3. Result evidence and recovery

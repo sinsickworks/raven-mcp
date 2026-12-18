@@ -4,6 +4,114 @@
 
 기록은 두 가지로 나누어 적는다. **자동 테스트**는 정해진 대로 움직이는 스크립트가 에이전트 자리를 맡아 되풀이할 수 있는 실행이다. **실제 에이전트 클라이언트 실행**은 언어 모델이 움직이는 클라이언트가 도구를 부른 실행이고, 있었던 일의 기록일 뿐 되풀이를 보장하지 않는다. 한쪽이 다른 쪽을 대신하지 않는다.
 
+## 0.1.3 (배포 전, 2026-12-19)
+
+아래 결과는 `c2747d2` 위에 0.1.3 변경을 적용한 작업 폴더에서 커밋 전에 확인했다. 푸시 이후의 CI 결과는 [GitHub Actions](https://github.com/sinsickworks/raven-mcp/actions/workflows/ci.yml)에서 확인할 수 있다.
+
+**바꾼 것:** 새 링크에서 양쪽이 채널이 열리고 처리기가 붙은 뒤 `hello`를 한 번 보내고, 상대 `hello`가 그 연결로 오기 전에는 다른 것을 보내지 않는다. 동작은 [TECHNICAL.ko.md](TECHNICAL.ko.md)의 "링크 준비", 바뀐 점은 [CHANGELOG.md](CHANGELOG.md)에 있다.
+
+**검토 뒤 더한 것(같은 날):** 채널이 열려 상대 `hello`를 기다리는 동안, 그 상대와 열린 링크가 따로 없으면 CLI와 MCP에 `link down` 대신 `link opening`으로 보이게 했다. JSON과 MCP 구조화 결과는 `state: "down"`을 그대로 두고 `waiting: "peer-hello"`만 더한다. 아래 결과는 이것까지 넣은 최종 코드로 다시 돌린 것이다. 그 전 코드로 돌린 것은 따로 적었다.
+
+### 자동 테스트
+
+**환경**
+- **기계:** 한 대다. Windows 11 Pro(10.0.26300, x64)와, 같은 기계의 WSL2 Ubuntu 24.04.3(커널 5.15.167.4).
+- **Windows:** Node.js 24.22.2, 작업 폴더에서 돌렸다.
+- **Linux:** Node.js 22.21.1(npm 10.9.4). 작업 폴더를 `.git`, `node_modules`, `test-results` 없이 묶어 WSL 홈 아래 새 폴더에 풀고 `npm ci`로 설치했다. 줄바꿈은 LF였다.
+- **방식:** 0.1.2와 같다. 실제 WebRTC를 호스트 후보만으로 맺었고, 본문은 모두 합성 데이터다.
+
+**결과**
+
+| 환경 | 단위 `npm test` | 종단 간 `npm run test:e2e` | 데모 `npm run demo` | 패키지 확인 |
+| --- | --- | --- | --- | --- |
+| Windows · Node 24.22.2 · 작업 폴더 | 76개 중 75 통과, 1 건너뜀(유닉스 전용) · 8.5초 | 30/30 · 83초 | PASS · 6.9초 | 통과 |
+| Linux · Node 22.21.1 · 새 폴더에 `npm ci` | 76/76 · 7.8초 | 30/30 · 42초 | PASS · 3.8초 | 통과 |
+
+- **패키지 확인:** `node .github/scripts/package-smoke.mjs`. 묶음은 `@sinsickworks/raven@0.1.3`, 파일 25개였고, 설치한 `raven --version`이 0.1.3이었다. 배포하지 않았다.
+- **데모:** 두 환경 모두 `PASS · 0 fail · 3 pass · 0 pending`이었다.
+
+**새 테스트**
+
+테스트 이름은 저장소의 것 그대로다.
+
+- `test/unit/link.test.js`: `Link` 둘을 이 프로세스 안에서 직접 잇는다. 받는 쪽 처리기를 늦게 붙일 때는 테스트 안에서 그 연결의 `onDataChannel`만 덮어 콜백을 늦춘다. 제품 코드에 테스트용 경로를 넣지 않았다.
+  1. "a message the data channel queues counts as sent, and every one arrives in order": 0.1.2의 테스트 그대로다. 60 × 약 60KB 묶음의 순서를 확인한다. 바뀐 것은 `open`이 상대 `hello` 뒤에 온다는 점이다.
+  2. "with a receiver that sets up late, only the hello goes out before its hello comes back, and a burst then arrives in order": 받는 쪽이 250ms 늦다. 그 사이 보내는 쪽의 `send`가 거부되는지, 보내는 쪽이 받는 쪽이 처리기를 붙인 뒤에야 열리는지 본다.
+  3. "a burst sent as soon as the link opens arrives in order, however late within 50 ms the receiver sets up": 받는 쪽이 0, 2, 5, 10, 20, 50ms 늦을 때마다 60 × 약 60KB 묶음을 보낸다. 0.1.2 코드에서 실패하는지는 아래에서 확인했다.
+  4. "a peer that does not say hello in time: the link closes without opening, and the late handler on the other side does no harm"
+  5. "frames a 0.1.2 peer sends before or right after its hello are handed over after the hello, in the order they came": 0.1.2처럼 보내는 상대를 채널에 직접 써서 흉내 낸다.
+  6. "too many frames before the hello, or a malformed hello, close the link; a second hello is refused and the link stays open"
+  7. "a hello is what 0.1.2 and later send; anything else is not one"
+- `test/unit/hello.test.js`: 노드 둘을 이 프로세스 안에서 각자 폴더로 띄우고 실제 WebRTC로 잇는다. 응답하는 쪽 처리기를 위와 같은 방법으로 늦춘다. `hello` 시간 제한은 `RavenNode`의 `helloTimeoutMs` 옵션(이번에 더함)으로 3초로 줄인다.
+  1. "changes sent while a new link waits for the peer's hello are kept, then go out by themselves, in order": 약 7.9KB 변경 30개. 10개는 연결 중에, 20개는 채널이 열려 상대 `hello`를 기다리는 동안 보낸다. 모두 `queued`이고, 본문이 먼저 디스크에 있고, `sent`는 모두 `link-open` 뒤에 있고, 받는 쪽 도착 순서가 보낸 순서와 같은지 본다. 기다리는 동안 `peers`와 제어 연결의 `status`가 링크를 `{ gen: null, state: "down", waiting: "peer-hello" }`로 보이는지, 그때 보낸 20개의 답에 `waiting: "peer-hello"`가 붙는지, 열린 뒤에는 `{ gen: 1, state: "open" }`만 남는지 본다.
+  2. "a peer that does not say hello in time: the link shows as opening, then down; what was queued stays queued, and the next reconnect delivers it": 먼저 링크가 없을 때 `send`가 전처럼 `busan is not connected now`로 답하는지 본다. 그 뒤 받는 쪽이 6초 늦는다. 3초짜리 기다림 동안 CLI `raven peers`, `raven status`, `raven delivery`를 별도 프로세스로, MCP `status`와 `send`를 `raven mcp`에 붙은 MCP SDK 클라이언트로 동시에 부르고, 모두 `link opening`과 기다린다는 설명을 내는지, 그 답이 다 올 때까지 링크가 아직 기다리고 있었는지 본다. `hello-timeout`으로 닫힌 뒤에는 `peers`가 `{ gen: null, state: "down" }`, CLI와 MCP가 `link down`, MCP `send`가 `is not connected now`로 돌아가는지 본다. 그동안 쌓인 변경은 `pending / queued`로 남고, 다음 수동 재연결에서 셋 다 도착한다.
+  3. "a reconnect while a link is open: sends use the open link until the new one is open, then the new one": 새 링크가 기다리는 동안에도 `peers`는 열린 이전 링크만 보이는지 본다.
+  4. "each side said hello once per link and refused nothing"
+
+**반복 실행**(매번 프로세스를 새로 띄움)
+- **최종 코드:**
+  - Linux · Node 22.21.1: `node --test test/unit/hello.test.js` 20번, `node --test test/unit/link.test.js` 20번 모두 통과.
+  - Windows · Node 24.22.2: `hello.test.js` 15번, `link.test.js` 10번 모두 통과.
+- **검토 전 코드:** Linux에서 `link.test.js` 50번, `hello.test.js` 20번, Windows에서 `link.test.js` 30번, `hello.test.js` 15번 모두 통과했다. 그 뒤 `src/link.js`는 주석만 바뀌었고 `link.test.js`는 그대로다.
+- **기다리는 동안 부르는 데 걸린 시간:** `hello.test.js` 2번의 CLI 세 번과 MCP 두 번은 3초 기다림 안에 끝나야 한다. Windows에서 저장소 밖 사본으로 5번 재어 보니 345–372ms였다.
+
+**0.1.2 코드가 같은 조건에서 실패하는지**
+- **시험 스크립트:** 저장소 밖의 스크립트로 위 3번과 같은 일을 한다. 받는 쪽 처리기를 N ms 늦게 붙이고, 보내는 쪽이 `open`을 알리자마자 60 × 약 60KB를 보낸다. `src/link.js`만 0.1.2 것(`c2747d2`, 아래 "버전 혼합"과 같은 사본)과 0.1.3 것으로 바꿔 Linux · Node 22.21.1에서 돌렸다. 숫자는 순서가 바뀐 실행 수다. 순서가 바뀐 실행에서도 60개가 모두 한 번씩 왔다.
+
+| 받는 쪽 지연 | 0.1.2 `link.js` | 0.1.3 `link.js` |
+| --- | --- | --- |
+| 0ms | 30번 중 7 | 30번 중 0 |
+| 2ms | 30번 중 7 | 30번 중 0 |
+| 5ms | 30번 중 13 | 30번 중 0 |
+| 10ms | 30번 중 14 | 30번 중 0 |
+| 20ms | 30번 중 11 | 30번 중 0 |
+| 50ms | 30번 중 8 | 30번 중 0 |
+| 250ms | 50번 중 0 | 50번 중 0 |
+
+- **250ms에서 0인 까닭:** 그때쯤이면 묶음 전체가 처리기가 붙기 전에 받는 쪽 큐에 들어와 있다. 큐를 비우는 동안 새로 오는 메시지가 없어서 바뀌지 않는다. 그래서 2번 테스트는 기다림의 규칙을 보고, 순서는 짧은 지연을 쓰는 3번 테스트가 본다.
+- **3번 테스트 자체:** 테스트 파일을 저장소 밖으로 복사해 import만 0.1.2 `src/link.js`로 바꿔 20번 돌렸다. 20번 모두 순서가 바뀌어 실패했다(예: 받는 쪽 0ms에서 6이 5보다 먼저).
+- **작업 전의 별도 실험:** 같은 환경에서 받는 쪽을 5ms 늦췄을 때, 열리자마자 보내면 50번 중 14번, 상대 `hello`를 기다린 뒤 보내면 50번 중 0번 순서가 바뀌었다. 이번 변경의 출발점이었다.
+- **원인:** 확인하지 않았다. node-datachannel과 libdatachannel 소스에서 읽은 가능성은 TECHNICAL.ko.md의 "링크 준비"에 적었다. 위 결과와 맞지만 네이티브 쪽을 계측하거나 디버거로 본 것은 아니다.
+
+### 개발 중에 잡은 결함
+
+1. **Windows에서 프로세스가 죽음(0xC0000005)**
+   - 첫 구현은 링크가 닫힌 뒤에 넘어온 채널을 처리기 없이 닫기만 했다. node-datachannel은 채널 객체를 닫힘 처리기를 거쳐서만 목록에서 빼므로, 객체가 수거된 뒤에도 목록에 남았다. 그 뒤 `cleanup()`(`stopRtc()`가 부른다. 노드가 멈출 때와 테스트 정리 때)이 해제된 메모리를 건드렸다. 이 설명은 소스를 읽고 결과에 맞춘 것이고, 디버거로 확인하지는 않았다.
+   - 재현: `node test/unit/link.test.js`를 20번 돌려 10번 죽었다. 모든 테스트가 통과한 뒤 끝날 때였다. 테스트 하나씩은 15번씩 돌려 한 번도 죽지 않았고, 늦게 붙는 처리기 테스트와 다른 테스트가 함께 있어야 죽었다. `c2747d2`의 원래 `link.test.js`는 30번 돌려 한 번도 죽지 않았다. 0.1.2에는 이 경로가 없다.
+   - 고침: 닫힌 링크에도 처리기를 붙인 다음 닫는다. 그 뒤 같은 방법으로 30번, 최종 코드로 `node --test` 30번 돌려 한 번도 죽지 않았다.
+2. **새 테스트의 경쟁 조건(테스트만 고침)**
+   - `hello.test.js` 3번이 Linux에서 15번 중 7번 실패했다. 이전 링크가 이쪽에서 `superseded`로 닫히기 전에, 새 링크가 먼저 열린 상대가 닫아 `channel-closed`가 됐다. 둘 다 맞는 교체다. 검사를 둘 다 받도록 고쳤고, 그 뒤 Linux 20번, Windows 15번 모두 통과했다.
+
+### 버전 혼합(0.1.2 노드와 0.1.3 노드)
+
+- **대상:** 0.1.2는 `c2747d2`의 사본에 `npm ci`로 설치했다. `src/`, `bin/`, `examples/`, `package.json`, `package-lock.json`이 태그 `v0.1.2`(`3aeacd7`, 배포된 묶음과 같은 커밋)와 같다. 0.1.3은 작업 폴더다.
+- **방식:** 저장소 밖의 스크립트다. 두 노드를 별도 프로세스와 별도 폴더로 띄우고, 짝짓기와 재연결은 각 버전의 CLI로, 에이전트 쪽 호출은 로컬 제어 연결로 했다. MCP SDK 클라이언트는 쓰지 않았다.
+- **단계:**
+  - 짝짓기: 0.1.3이 초대하고 0.1.2가 답했다. 안전 번호가 같았다.
+  - 방향마다 변경 하나: 도착, 읽음, 반영 보고까지 갔다.
+  - 5회 반복, 회마다 네 경우: 받는 노드를 멈추고, 보내는 노드에서 약 7.9KB 변경 20개를 `queued`로 쌓고, 받는 노드를 다시 띄워 코드로 다시 이었다. 방향 둘과, 0.1.3이 제안하는 경우와 0.1.2가 제안하는 경우를 모두 했다.
+  - 릴레이: 루프백 릴레이를 켜고 두 노드를 다시 띄운 뒤, 한쪽씩 다시 시작했다. 코드 없이 다시 이어졌고, 변경 하나씩이 반영 보고까지 갔다.
+- **결과:** Windows(두 노드 모두 Node.js 24.22.2)와 Linux(WSL2, 두 노드 모두 Node.js 22.21.1)에서, 검토 전 코드와 최종 코드로 한 번씩, 모두 네 번 돌렸다. 네 번 모두 같았다.
+  - 매번 20개 묶음 20번이 모두 다 도착했고, 보낸 순서대로였다.
+  - 각 노드의 `link-open` 24개마다 상대 `hello` 기록이 하나씩 있었다(24개). 두 번 온 `hello`는 없었다.
+  - 두 노드 모두 `frame-rejected`, `internal-error`, 출력의 `Uncaught`가 없었다.
+- **범위:** 묶음은 약 160KB로, 단위 테스트의 3.6MB보다 훨씬 작다. 0.1.2 노드가 제안하고 열리자마자 보내는 경우는 0.1.3이 막지 못한다. 이 실행에서 순서가 바뀌지 않았다고 해서 바뀌지 않는다는 뜻은 아니다.
+
+### 연결 대기 안내 확인
+
+Windows에서 수신 처리기 등록을 2.5초 늦추고 `raven accept --wait 1`을 실행했다. 명령이 끝날 때 상대가 준비 중이라는 안내가 나왔다. 이때 보낸 메시지는 `queued`와 `waiting: "peer-hello"`로 표시됐고, 링크가 열린 뒤 다시 보내지 않아도 한 번 도착했다.
+
+### 검증하지 않은 범위(0.1.3)
+
+- **로컬 테스트 환경**에는 macOS(Intel, arm64), Windows의 Node 22, Linux의 Node 24가 포함되지 않았다.
+- **실제 네트워크:** 두 기계 사이에서 돌리지 않았다. `hello` 시간 제한 10초가 느린 네트워크에서 충분한지 모른다.
+- **원인:** 위 "0.1.2 코드가 같은 조건에서 실패하는지"의 원인 항목대로 확인하지 않았다.
+- **이미 열린 링크의 순서:** 프레임에 번호가 없어서 순서가 바뀌거나 빠져도 알아채지 못한다. [ROADMAP.md](ROADMAP.md)의 0.1.4 계획이다.
+- **0.1.2 노드가 보내는 큰 묶음:** 0.1.3 쪽에서 막지 못한다. 먼저 온 프레임 한도(64개, JSON 텍스트 2,097,152 UTF-16 코드 단위. 바이트나 메모리 한도가 아니다)는 단위 테스트에서 흉내만 냈고, 실제 0.1.2 노드로 넘겨 보지 않았다.
+- **동시에 열리는 두 연결:** 양쪽이 서로 다른 연결을 고르는 경우를 일부러 만들어 보지 않았다.
+- **`link opening` 표시**는 테스트에서 수신 처리기 등록을 늦춰 확인했다. 실제로 느리거나 멈춘 노드에서는 확인하지 않았다. 채널이 열리기 전(ICE, DTLS 중)에는 여전히 `link down`이다.
+- **실제 에이전트:** 언어 모델이 움직이는 클라이언트로는 돌리지 않았다. `npm run repeat`도 돌리지 않았고 `evidence/`는 그대로다.
+
 ## 0.1.2 (2026-12-18)
 
 ### 자동 테스트
@@ -167,6 +275,7 @@
 - **모르는 것:** 원인을 밝히지 못했다. 프레임이 없어진 사례는 보지 못했지만, 없어지지 않는다는 증거도 없다. 메시지가 훨씬 적고 작은 보통의 사용에서 일어나는지는 확인하지 않았다.
 - **앞의 기록:** 같은 테스트가 위 "자동 테스트"와 "CI 기록"의 실행에서는 통과했다. 그 결과는 그대로다. 다만 이 테스트는 같은 소스에서도 실행마다 결과가 다를 수 있다.
 - **고치지 않았다:** 코드와 테스트는 그대로다. 조사는 [ROADMAP.md](ROADMAP.md)의 첫 항목이다.
+- **그 뒤:** 0.1.3(배포 전)에서 링크가 상대 `hello`를 기다린 뒤에 보내도록 바꿨다. 위 0.1.3 기록에 있다. 이 0.1.2 항목은 당시의 기록으로 둔다.
 
 ### npm 배포와 설치 확인
 

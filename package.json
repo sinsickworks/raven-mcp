@@ -1,6 +1,6 @@
 {
   "name": "@sinsickworks/raven",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Track WebRTC messages between AI agents via MCP, from arrival and inbox reads to reported outcomes.",
   "license": "MIT",
   "author": {

@@ -4,7 +4,7 @@ Raven은 서로 다른 기계의 AI 에이전트가 변경을 직접 주고받�
 
 '반영'은 받는 에이전트가 스스로 한 보고입니다. Raven은 파일이나 테스트 결과를 들여다보지 않으므로, 반영 기록이 작업을 실제로 했다는 독립된 증명은 아닙니다. Raven이 스스로 보여 줄 수 있는 것은 어느 단계까지 기록이 있는가입니다. 도착 영수증이 아직 없는 변경, 도착했지만 읽지 않은 변경, 읽고 처리하지 않은 변경, 반영 보고가 두 번 온 변경을 가려냅니다. 영수증이 없다는 것은 영수증이 돌아오지 않았다는 뜻일 뿐, 도착하지 않았다는 증거는 아닙니다.
 
-패키지 이름은 `@sinsickworks/raven`, 명령은 `raven`, 저장소는 `sinsickworks/raven-mcp`입니다. 현재 0.1.2 실험 버전입니다.
+패키지 이름은 `@sinsickworks/raven`, 명령은 `raven`, 저장소는 `sinsickworks/raven-mcp`입니다. 현재 0.1.2 실험 버전입니다. 저장소에는 아직 배포하지 않은 0.1.3이 있습니다. 새 링크에서 상대 노드가 받을 준비를 마쳤다고 알린 뒤에 보내도록 바꾼 패치입니다([CHANGELOG.md](CHANGELOG.md)).
 
 - **확인한 것:** 자동 테스트입니다. 한 기계에서 노드 프로세스 두세 개를 띄워 Windows 11과 Linux(WSL2의 Ubuntu 24.04)에서 돌렸습니다. 에이전트 자리는 스크립트로 움직이는 MCP SDK 클라이언트가 맡습니다.
 - **실제 에이전트 클라이언트:** 한 번의 기록이 있습니다. 2026년 12월 18일, 0.1.1로, Windows PC 한 대에서 Codex 세션과 Claude Code가 2회 왕복(메시지 4건)했습니다. 자동 테스트와는 별개이고, 자세한 내용은 [VERIFICATION.ko.md](VERIFICATION.ko.md)에 있습니다.
@@ -174,6 +174,7 @@ import { connectControl, EXIT } from '@sinsickworks/raven';
 | 증상 | 확인할 것 |
 | --- | --- |
 | `Not connected to busan yet` | 두 노드가 모두 `raven up` 상태인지, 서로 닿는 네트워크인지, 다른 네트워크라면 STUN을 설정했는지 확인합니다. Windows에서 처음 실행할 때 방화벽 허용 창이 뜨면, 다른 기계에서 들어오는 연결을 받을 수 있도록 허용해야 합니다. |
+| `link opening`, `The link to busan is opening`(0.1.3부터, 배포 전) | 연결은 됐고, 상대 노드가 받을 준비가 됐다고 알리기를 기다리는 중입니다. 그동안 보낸 변경은 저장되어 있다가 알림이 오면 저절로 나갑니다. 10초 안에 알림이 없으면 연결을 닫고 `link down`이 됩니다. 그 뒤에는 바로 위 줄처럼 확인합니다. |
 | `The Raven node is not running` | 그 폴더의 노드를 `raven up`으로 실행합니다. |
 | `This code has expired` | 초대는 30분, 재연결 제안은 10분 동안 유효합니다. 새 코드를 받습니다. |
 | 이름 충돌(`also called`, `A different peer is already called`) | 두 노드의 라벨이 같거나, 다른 짝이 이미 그 라벨을 씁니다. 한쪽을 다른 라벨로 새로 만듭니다. 이미 짝인 노드와 다시 짝을 짓는 것은 허용됩니다. |

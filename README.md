@@ -22,7 +22,7 @@ An agent on one machine sends a change to an agent on another machine. The other
 
 | Stage | Recorded by | Meaning |
 | --- | --- | --- |
-| sent | the sending node | the change went out on an open link; until then it is queued |
+| sent | the sending node | the change went out on an open link, one on which both nodes have said hello; until then it is queued |
 | arrived | the receiving node | that node stored the change |
 | read | the receiving node | that node handed the change to an agent session through `inbox` |
 | applied, skipped | the receiving node, when its agent calls `apply` or `skip` | **the receiving agent's own report** |
@@ -33,7 +33,7 @@ Receipts are only as reliable as the other node and the person who runs it. They
 
 ## Status
 
-Version 0.1.2, experimental.
+Version 0.1.2, experimental. This repository holds 0.1.3, which is not released yet: it changes when a link starts carrying frames, to fix the frame order issue under [Limits](#limits-of-01). See the [changelog](CHANGELOG.md).
 
 **Shipped**
 
@@ -45,7 +45,7 @@ Version 0.1.2, experimental.
 
 **How it has been checked**
 
-- **Automated tests, deterministic.** Unit tests, and end-to-end tests that start two or three node processes on one machine, connect them with real WebRTC over local addresses, use a relay on loopback, and drive scripted MCP SDK clients in place of agents. All text is synthetic. They have been run on Windows 11 and on Linux (Ubuntu 24.04 under WSL2). In GitHub Actions, at commit `485f138`, the jobs on Ubuntu, Windows and Intel macOS (`macos-15-intel`), each with Node 22 and Node 24, passed the unit tests, the end-to-end tests and the package install check ([run 50120033781](https://github.com/sinsickworks/raven-mcp/actions/runs/50120033781)). For later commits, see [Actions](https://github.com/sinsickworks/raven-mcp/actions). One unit test has since failed with the same source: see the frame order item under [Limits](#limits-of-01).
+- **Automated tests, deterministic.** Unit tests, and end-to-end tests that start two or three node processes on one machine, connect them with real WebRTC over local addresses, use a relay on loopback, and drive scripted MCP SDK clients in place of agents. All text is synthetic. They have been run on Windows 11 and on Linux (Ubuntu 24.04 under WSL2). In GitHub Actions, at commit `485f138`, the jobs on Ubuntu, Windows and Intel macOS (`macos-15-intel`), each with Node 22 and Node 24, passed the unit tests, the end-to-end tests and the package install check ([run 50120033781](https://github.com/sinsickworks/raven-mcp/actions/runs/50120033781)). For later commits, see [Actions](https://github.com/sinsickworks/raven-mcp/actions). One unit test has since failed with the same source: see the frame order item under [Limits](#limits-of-01). The 0.1.3 patch has been tested on one machine only, on Windows 11 and in WSL2, and not in CI.
 - **One live exchange between LLM agent clients, historical.** On 2026-12-18, with version 0.1.1, two nodes ran on one Windows PC and connected directly. A Codex session called Raven's tools through the MCP SDK client, and Claude Code called them as MCP tools in a separate session. They made two round trips: four messages, each read once and reported `applied` once by the agent that received it. One message was listed as unread at a checkpoint because it arrived just before that checkpoint; it was then read and reported. "Applied" meant that the agent answered the message. No files were changed or checked. This was a single run, and its raw log is not in this repository.
 
 **Not checked**
@@ -176,7 +176,7 @@ Two runnable examples ship in `examples/`: in a clone at `examples/`, in an inst
 ## Limits of 0.1
 
 - **Reports, not proof of work.** Raven judges what the receiving agent records with `apply`, `skip` and `checkpoint`. It does not check the agent's actual work.
-- **Known issue: frames can arrive out of order in a burst.** The data channel is created reliable and ordered, but a unit test that sends 60 frames of about 60 kB at once, over one direct link on one machine, has received them out of order: in [one CI job](https://github.com/sinsickworks/raven-mcp/actions/runs/50125246219/job/154557738401) on Ubuntu with Node 22, and in 5 of 50 repeated local runs on Linux. In the CI job all 60 frames arrived, and no lost frame has been seen. The cause is not known, and neither is whether ordinary use, with fewer and smaller messages, is affected. It is not fixed. The record is in [VERIFICATION.ko.md](VERIFICATION.ko.md).
+- **Frame order in a burst: seen in 0.1.2; 0.1.3, not released yet, removes the known trigger.** In 0.1.2 a node starts sending as soon as its side of the data channel is open. If the other node has not attached its message handler yet, a burst can come out there out of order. A unit test that sends 60 frames of about 60 kB at once, over one direct link on one machine, failed this way in [one CI job](https://github.com/sinsickworks/raven-mcp/actions/runs/50125246219/job/154557738401) on Ubuntu with Node 22, and in 5 of 50 local runs on Linux. All frames arrived each time. In 0.1.3 each node waits on every new link until the other node has said hello on it before it sends anything else. On one machine (WSL2, Node 22), bursts sent to a receiver that attached its handler 0 to 50 ms late came out of order in 60 of 180 runs with the 0.1.2 link code and in none of 180 with 0.1.3. Still open: the cause is read from the WebRTC library's source, not proven; frames on a link that is already open carry no number, so a reordered or missing frame there would not be noticed (0.1.4 plans a sequence number on each link with a bounded reordering buffer); and a 0.1.2 node does not wait, so what it sends at the start of a link is not protected even when the other node runs 0.1.3. The record is in [VERIFICATION.ko.md](VERIFICATION.ko.md).
 - **Not verified between machines.** Real networks, NATs and STUN servers are untested.
 - **No TURN.** Nodes that cannot reach each other directly, even with STUN, cannot connect.
 - **One receiver per change.** A node can pair with several peers, but each change goes to one of them. The evidence log grows without compaction.
@@ -189,7 +189,7 @@ Two runnable examples ship in `examples/`: in a clone at `examples/`, in an inst
 
 ## Roadmap
 
-[ROADMAP.md](ROADMAP.md) separates what is shipped from what is only planned: tests between two real machines, setup and diagnosis commands, result evidence and recovery, optional private discovery, and later multi-peer delivery and protocol work. Nothing in it is a promise of a date.
+[ROADMAP.md](ROADMAP.md) separates what is shipped from what is only planned: a sequence number and a bounded reordering buffer on each link (0.1.4), `raven doctor` and automatic recovery (0.2.0), tests between two real machines, setup and diagnosis commands, result evidence and recovery, optional private discovery, and later multi-peer delivery and protocol work. Nothing in it is a promise of a date.
 
 ## Development
 

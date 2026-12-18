@@ -5,7 +5,7 @@
 
 import { createRequire } from 'node:module';
 import { parseArgs } from 'node:util';
-import { formatReport, formatWhy } from './format.js';
+import { formatReport, formatWhy, linkText, openingNote } from './format.js';
 import { connectControl } from './ipc.js';
 import { EXIT } from './judge.js';
 import { LABEL, SINCE, STUN_URL } from './protocol.js';
@@ -116,10 +116,6 @@ async function waitForLink(home, peer, seconds, after = 0) {
   return null;
 }
 
-function linkText(link) {
-  return link.state === 'open' ? `link ${link.gen} open` : 'link down';
-}
-
 const commands = {
   async init({ home, values }) {
     if (!values.label || !LABEL.test(values.label)) throw new UsageError('Give the node a name: --label <name> (lowercase letters, digits, dashes).');
@@ -213,7 +209,8 @@ const commands = {
         print(`Paired with ${result.peer}. Safety number: ${result.safety}`);
         print(`Compare it with ${result.peer} over the phone or in person: if it differs, someone changed the codes.`);
       }
-      print(link ? `Connected: link ${link.gen} to ${result.peer} is open.` : `Not connected to ${result.peer} yet. Both nodes must be running and able to reach each other; see "raven peers".`);
+      const note = link ? null : openingNote(result.peer, (await admin(home, 'peers')).find(peer => peer.name === result.peer)?.link);
+      print(link ? `Connected: link ${link.gen} to ${result.peer} is open.` : note ? `${note} See "raven peers".` : `Not connected to ${result.peer} yet. Both nodes must be running and able to reach each other; see "raven peers".`);
       return EXIT.pass;
     }
     if (values.json) return json(result);
@@ -258,6 +255,10 @@ const commands = {
       const session = peer.session ? `agent session ${peer.session.gen}${peer.session.active ? ' active' : ''}` : 'no agent session seen';
       print(`${peer.name.padEnd(16)} ${linkText(peer.link).padEnd(14)} ${session.padEnd(26)} safety ${peer.safety}`);
     }
+    for (const peer of peers) {
+      const note = openingNote(peer.name, peer.link);
+      if (note) print(note);
+    }
     return EXIT.pass;
   },
 
@@ -268,6 +269,10 @@ const commands = {
     print(`peers: ${status.peers.length ? status.peers.map(peer => `${peer.name} (${linkText(peer.link)})`).join(', ') : 'none'}`);
     print(`inbox: ${status.inbox.unread} unread`);
     print(`sent: ${status.sent.fail} fail · ${status.sent.pass} pass · ${status.sent.pending} pending`);
+    for (const peer of status.peers) {
+      const note = openingNote(peer.name, peer.link);
+      if (note) print(note);
+    }
     return EXIT.pass;
   },
 

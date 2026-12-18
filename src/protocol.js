@@ -15,3 +15,5 @@ export const MAX_FRAME = 64 * 1024;
 export const SYNC_CHUNK = 200;
 export const MAX_IDS = 2000;
 export const SINCE = Object.freeze(['all', 'last_link', 'last_session']);
+// A generation: of an agent session, or of a link to one peer.
+export const isGen = value => Number.isInteger(value) && value >= 1 && value < 1e9;

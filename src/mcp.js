@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 import { McpServer } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import * as z from 'zod';
-import { formatInbox, formatReport, formatWhy } from './format.js';
+import { formatInbox, formatReport, formatWhy, linkText, openingNote } from './format.js';
 import { connectControl } from './ipc.js';
 import { UnsafeOutputError, assertNoLeaks } from './privacy.js';
 import { CHANGE_ID, KIND, LABEL, MAX_REFS, MAX_TEXT, REASON, SINCE } from './protocol.js';
@@ -132,11 +132,12 @@ export function createRavenServer(session) {
   }, async () => guarded(session, async () => {
     const status = await session.call('status');
     const peers = status.peers.length
-      ? status.peers.map(peer => `${peer.name}: link ${peer.link.state === 'open' ? `${peer.link.gen} open` : 'down'}`
+      ? status.peers.map(peer => `${peer.name}: ${linkText(peer.link)}`
         + (peer.session ? `, agent session ${peer.session.gen}${peer.session.active ? ' active' : ''}` : '')).join('; ')
       : 'none paired yet';
+    const notes = status.peers.map(peer => openingNote(peer.name, peer.link)).filter(Boolean).map(note => ` ${note}`).join('');
     const text = `${session.takeNotice()}Node ${status.node}, agent session ${status.session}. Peers: ${peers}. `
-      + `Inbox: ${status.inbox.unread} unread. Sent: ${status.sent.fail} fail, ${status.sent.pass} pass, ${status.sent.pending} pending.`;
+      + `Inbox: ${status.inbox.unread} unread. Sent: ${status.sent.fail} fail, ${status.sent.pass} pass, ${status.sent.pending} pending.${notes}`;
     return respond(text, status);
   }));
 
@@ -154,7 +155,9 @@ export function createRavenServer(session) {
     const result = await session.call('send', args);
     const text = result.state === 'sent'
       ? `Sent ${result.id} to ${result.to} (link ${result.link}).`
-      : `Kept ${result.id} for ${result.to}: ${result.to} is not connected now. It is sent when the link is back.`;
+      : result.waiting === 'peer-hello'
+        ? `Kept ${result.id} for ${result.to}: the link to ${result.to} is opening and waits for ${result.to}'s node to be ready. It is sent as soon as it is.`
+        : `Kept ${result.id} for ${result.to}: ${result.to} is not connected now. It is sent when the link is back.`;
     return respond(`${session.takeNotice()}${text}`, result);
   }));
 

@@ -6,6 +6,22 @@ const UNICODE = { arrow: '→', ok: '✓', fail: '✗', wait: '…', dot: '·', 
 const ASCII = { arrow: '->', ok: 'ok', fail: 'x', wait: '...', dot: '-', bullet: '-' };
 const PAD = '        ';
 
+/** A link as the node reports it: open, opening (up, waiting for the peer's hello) or down. */
+const opening = link => link?.state !== 'open' && link?.waiting === 'peer-hello';
+
+/** A peer's link in a few words, for lists: "link 3 open", "link opening" or "link down". */
+export function linkText(link) {
+  if (link?.state === 'open') return `link ${link.gen} open`;
+  return opening(link) ? 'link opening' : 'link down';
+}
+
+/** One line for people and agents when a link is opening, or null. */
+export function openingNote(name, link) {
+  return opening(link)
+    ? `The link to ${name} is opening: it is up and waits for ${name}'s node to say it is ready. Changes are sent as soon as it does.`
+    : null;
+}
+
 export function verdictText(d) {
   switch (d.verdict) {
     case 'applied': return 'applied';
@@ -18,8 +34,12 @@ export function verdictText(d) {
     case 'arrived-awaiting-read': return `waiting: stored on ${d.to}'s node, not read by an agent yet`;
     case 'awaiting-arrival': return d.link.now?.state === 'open'
       ? 'waiting: sent, arrival receipt not back yet'
-      : `waiting: no arrival receipt; it is sent again when the link to ${d.to} is back`;
-    case 'queued': return `waiting: ${d.to} is not connected; it is sent when the link is back`;
+      : opening(d.link.now)
+        ? `waiting: no arrival receipt; it is sent again once the link to ${d.to}, which is opening, is ready`
+        : `waiting: no arrival receipt; it is sent again when the link to ${d.to} is back`;
+    case 'queued': return opening(d.link.now)
+      ? `waiting: the link to ${d.to} is opening; it is sent once ${d.to}'s node is ready`
+      : `waiting: ${d.to} is not connected; it is sent when the link is back`;
     default: return d.verdict;
   }
 }
@@ -38,7 +58,9 @@ export function factText(fact, d) {
   const list = values => values.join(', ');
   switch (fact.fact) {
     case 'sent': return `sent on link ${list(fact.links)}`;
-    case 'queued': return `not sent yet: no open link to ${d.to}`;
+    case 'queued': return opening(d.link.now)
+      ? `not sent yet: the link to ${d.to} is opening and waits for ${d.to}'s node to be ready`
+      : `not sent yet: no open link to ${d.to}`;
     case 'arrived': return `${d.to}'s node stored it${fact.links.length ? ` (link ${list(fact.links)})` : ''}${fact.duplicatesSkipped ? `; it skipped ${fact.duplicatesSkipped} duplicate arrival(s)` : ''}`;
     case 'no-arrival-receipt': return `no arrival receipt from ${d.to}'s node${fact.linkClosedSince ? '; the link closed after sending' : ''}`;
     case 'read': return `read by ${d.to}'s agent in session ${list(fact.sessions)}`;
@@ -72,7 +94,7 @@ function notConcludedText(code, d) {
 export function formatDelivery(d, from, { ascii = false, detail = false } = {}) {
   const g = ascii ? ASCII : UNICODE;
   const lines = [];
-  const linkNow = d.link.now?.state === 'open' ? 'connected' : 'link down';
+  const linkNow = d.link.now?.state === 'open' ? 'connected' : opening(d.link.now) ? 'link opening' : 'link down';
   const head = `${from} ${g.arrow} ${d.to}   ${d.id}   link ${d.link.sent ?? '-'}`;
   lines.push(d.status === 'pass' ? head : `${head}   ${linkNow}`);
   const arrived = d.counts.arrived ? `${g.ok}${d.counts.duplicatesSkipped ? ` (+${d.counts.duplicatesSkipped} duplicate skipped)` : ''}` : '?';
@@ -106,7 +128,7 @@ export function formatReport(report, { ascii = false, detail = false } = {}) {
 export function formatWhy(why, { ascii = false, detail = false } = {}) {
   const g = ascii ? ASCII : UNICODE;
   const scope = { all: 'all changes', last_link: 'since the last reconnect', last_session: `since ${why.peer}'s last agent session started` }[why.since] ?? why.since;
-  const lines = [`Why not applied ${g.dot} ${why.node} ${g.arrow} ${why.peer} ${g.dot} ${scope} ${g.dot} link ${why.link.state === 'open' ? `${why.link.gen} connected` : 'down'}`];
+  const lines = [`Why not applied ${g.dot} ${why.node} ${g.arrow} ${why.peer} ${g.dot} ${scope} ${g.dot} link ${why.link.state === 'open' ? `${why.link.gen} connected` : opening(why.link) ? 'opening' : 'down'}`];
   for (const d of why.findings) lines.push(formatDelivery(d, why.node, { ascii, detail }));
   if (!why.findings.length) lines.push('nothing outstanding');
   if (why.passed.length) lines.push(`applied or skipped: ${why.passed.join(', ')}`);

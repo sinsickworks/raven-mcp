@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.1.3 (unreleased)
+
+Not published to npm and not tagged. This entry describes the patch as prepared for review on 2026-12-19. `package.json` already says 0.1.3.
+
+### Fixed
+
+- Frames on a new link could come out of the receiving node in a different order than they were sent. A node sent its hello, its sync and its queued changes as soon as its own side of the data channel was open. The other node might not have attached its message handler yet. A unit test that sends 60 frames of about 60 kB at once failed this way in one CI job and in 5 of 50 local runs on Linux. All frames arrived each time. A probe that holds back the receiver's handler by 0 to 50 ms found 60 of 180 bursts out of order with the 0.1.2 link code (WSL2 Ubuntu, Node 22). With 0.1.3 the result was 0 of 180.
+  - Now each node sends its hello on a new link once its channel is open and its handlers are attached. It sends nothing else on that link until the other node's hello has arrived on the same link. Only then is the link open, in `raven peers`, `raven status`, the MCP `status` tool and the `link-open` evidence.
+  - At that point the node sends the sync and then every change that has no arrival receipt, in order, before any live frame. There is no fixed wait and no confirmation per message.
+  - The likely mechanism comes from reading the source of node-datachannel and libdatachannel, not from a proof. Messages that arrive before the handler is attached wait in a native queue. Attaching the handler empties that queue on the JavaScript thread while the network thread may empty it too. See TECHNICAL.ko.md, "링크 준비".
+
+### Changed
+
+- As before, a change sent while no link is open is stored as `queued` and goes out by itself when a link opens, with no command, setting or new pairing. That now also covers the moment between a channel opening and the other node's hello: such a change is `queued`, not `sent`.
+- A link whose channel is open but which gets no hello from the other node within 10 seconds is closed with the reason `hello-timeout`. Queued changes stay queued and go out on the next link: the relay starts one by itself, and without a relay a person reconnects with `raven connect` as before.
+- Frames that arrive before the other node's hello are held, at most 64 frames whose JSON text adds up to at most 2,097,152 JavaScript string code units (UTF-16). That limit counts text length, not bytes and not memory. They are handled right after the hello in the order they arrived. Only a 0.1.2 node sends such frames, and only when they overtake its own hello. More than that closes the link with `early-frames-overflow`, and the sender sends its unconfirmed changes again on the next link.
+- While a new link's channel is up, checked and waiting for the other node's hello, and no other link to that node is open, the link is shown as opening, not as down: `link opening` in `raven peers`, `raven status` and the MCP `status` tool, with one line saying what it waits for, and `link opening` in delivery and `why` reports. `raven accept` says the same when its wait ends then. In JSON output and MCP structured results the link stays `{ gen: null, state: "down" }`, since nothing but the hello can go out on it, and gains `waiting: "peer-hello"` while it waits; `send` answers `queued` with the same `waiting` field and a note. A peer with no such link is shown as before, and so is an open link while a newer one waits behind it.
+- A second hello on the same link is ignored and recorded as `frame-rejected` with the reason `duplicate-hello`. A hello with fields of the wrong type closes the link (`bad-hello`).
+- Evidence about a link that is not open yet carries `link: null`: `frame-rejected` for a malformed frame or hello that comes before the other node's hello, which is new, and `internal-error`, which carried `link: 0` before.
+- While a reconnect is under way, sends keep using the link that is open. The new link replaces it when the new link is open, not when its channel opens.
+
+### Compatibility
+
+- The format between nodes did not change: the hello has the same fields as in 0.1.2. A 0.1.2 node sends its hello as soon as its channel opens, which is what a 0.1.3 node waits for.
+- One 0.1.2 node and one 0.1.3 node ran together on one Windows machine and, separately, in WSL2. They paired, exchanged changes both ways, reconnected by codes with either node making the offer, and reconnected through a relay. See VERIFICATION.ko.md.
+- What is left: a 0.1.2 node does not wait for the other node's hello. What it sends at the start of a link can still come out of order at a 0.1.3 node, as it could at a 0.1.2 node. Upgrade both nodes to get the fix in both directions.
+- The state files, evidence kinds, local control handshake, CLI commands and MCP tool names are unchanged. Clients can use the optional `waiting` field to distinguish a link waiting for the peer's hello from an offline peer.
+
+### Known limits
+
+- Frame order on a link that is already open is not checked: frames carry no number on the link. This is planned for 0.1.4 (see [ROADMAP.md](ROADMAP.md)).
+- Every run of this patch was on one machine.
+
+### Upgrading
+
+- As for 0.1.2: stop the node with `raven stop`, install, start it again, and restart agent clients.
+
 ## 0.1.2
 
 The first version published to npm, as [`@sinsickworks/raven`](https://www.npmjs.com/package/@sinsickworks/raven), on 2026-12-18 with the `latest` tag. The command is still `raven`.
